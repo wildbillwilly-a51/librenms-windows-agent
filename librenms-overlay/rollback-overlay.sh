@@ -80,6 +80,11 @@ run() {
 }
 
 echo "Rolling back overlay from $librenms_root"
+if [[ -f "$librenms_root/LibreNMS/Modules/WindowsAgent.php" ]]; then
+  # Disable the additive module before restoring/removing its file. Keep all apps,
+  # RRD identities and telemetry; deletion remains an explicit --delete-apps action.
+  run sudo -u librenms php "$librenms_root/windows-agent-overlay/integration-capabilities.php" "$librenms_root" --disable
+fi
 if [[ -n "$backup_dir" ]]; then
   echo "Using backup directory: $backup_dir"
 else

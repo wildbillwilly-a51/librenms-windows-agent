@@ -36,6 +36,7 @@ namespace App\Models {
     final class Application
     {
         public int $app_id;
+        public int $device_id = 0;
         public array $data = [];
 
         public function __construct(int $appId)
@@ -232,7 +233,7 @@ namespace {
     }
 
     $repoRoot = dirname(__DIR__, 2);
-    $parserPath = $repoRoot . '/librenms-overlay/includes/polling/unix-agent/windows_agent.inc.php';
+    $parserPath = $repoRoot . '/librenms-overlay/includes/windows-agent/parser.inc.php';
     $fixtureDir = __DIR__ . '/fixtures';
     $fixtures = glob($fixtureDir . '/*.json') ?: [];
     sort($fixtures);

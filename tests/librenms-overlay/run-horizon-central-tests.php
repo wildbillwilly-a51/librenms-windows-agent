@@ -938,7 +938,7 @@ $tests['discovery back-off state fails closed when unreadable or malformed'] = s
 $tests['capability manifest advertises the stable private integration contract'] = static function (): void {
     $path = dirname(__DIR__, 2) . '/librenms-overlay/tools/capabilities.json';
     $manifest = json_decode((string) file_get_contents($path), true, flags: JSON_THROW_ON_ERROR);
-    expect($manifest['overlay_version'] === '0.6.35', 'overlay capability version mismatch');
+    expect($manifest['overlay_version'] === '0.6.36', 'overlay capability version mismatch');
     expect((int) ($manifest['capabilities']['horizon_discovery_backoff'] ?? 0) === 1, 'discovery back-off capability not advertised');
     expect((int) ($manifest['capabilities']['horizon_machine_state_taxonomy'] ?? 0) === 1, 'machine state taxonomy capability not advertised');
     expect((int) ($manifest['capabilities']['horizon_uniform_tab_summaries'] ?? 0) === 1, 'uniform tab summaries capability not advertised');
@@ -999,9 +999,10 @@ $tests['worker enable creates trigger worker and independent five-minute fallbac
 $tests['standard and explicit application polls share one credential-free trigger path'] = static function (): void {
     $root = dirname(__DIR__, 2);
     $wrapper = (string) file_get_contents($root . '/librenms-overlay/includes/polling/applications/windows-agent.inc.php');
-    $parser = (string) file_get_contents($root . '/librenms-overlay/includes/polling/unix-agent/windows_agent.inc.php');
+    $parser = (string) file_get_contents($root . '/librenms-overlay/includes/windows-agent/parser.inc.php');
+    $adapter = (string) file_get_contents($root . '/librenms-overlay/includes/windows-agent/compatibility.inc.php');
     $producer = (string) file_get_contents($root . '/librenms-overlay/tools/horizon-central-coordination.php');
-    expect(str_contains($wrapper, "includes/polling/unix-agent/windows_agent.inc.php"), 'applications module no longer uses the shared parser');
+    expect(str_contains($wrapper, 'Compatibility::poll') && str_contains($adapter, "'/parser.inc.php'"), 'applications module no longer uses the shared parser');
     expect(str_contains($parser, 'HorizonTriggerProducer::emitForDevice'), 'shared application parser does not emit the trigger');
     expect(str_contains($parser, 'trigger failure never fails device polling'), 'poll-safe trigger boundary is missing');
     expect(! str_contains($producer, 'WINDOWS_AGENT_HORIZON_API_PASSWORD'), 'poller trigger library references the Horizon credential');

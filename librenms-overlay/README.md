@@ -6,6 +6,8 @@ It adds:
 
 - `includes/polling/unix-agent/windows_agent.inc.php`
 - `includes/polling/applications/windows-agent.inc.php`
+- a shared adapter/parser under `includes/windows-agent/`
+- an additive native WindowsAgent polling module on LibreNMS 26.11.0
 - `includes/html/pages/device/apps/windows-agent.inc.php`
 - application graph definitions for reachability, reboot state, watched
   services, classified services, Event Logs, watched processes, watched TCP
@@ -16,7 +18,18 @@ The overlay depends on LibreNMS `unix-agent` already being enabled for the
 Windows device. It does not replace SNMP polling and does not change the
 Windows-side agent protocol.
 
-The unreleased source promotes detected SQL engines to a first-level SQL Server
+The adapter supports the tested LibreNMS 26.5.1 and 26.11.0 paths. On 26.11.0,
+enable the device's native UnixAgent method; installation registers the additive
+`windows-agent` module. Include it in explicit `-m` poll overrides. No core
+module is replaced. First-time registration requires this module; the ordinary
+applications include alone can update only an existing enabled application.
+Soft-deleted applications are not recreated; explicitly restore their existing
+identity to retain graphs. Source observation expiry and `agent_data_valid`
+distinguish current telemetry from retained inventory. No alerts are enabled.
+On legacy agent-only devices, a failed connection may remain last-observed until
+absolute expiry because no native handler executes on that failure path.
+
+The overlay promotes detected SQL engines to a first-level SQL Server
 tab after Active Directory, FactoryTalk and Horizon. Five tiles lead with engine
 services, local TCP listeners, scheduled work, blocking and pending memory grants.
 One issue model drives Overview, SQL status and named attention; generic Roles
@@ -87,8 +100,8 @@ metrics, and AD/DFSR metrics do not create alert rules by default.
 
 Build the portable overlay package from the repo:
 
-```bash
-scripts/build-librenms-overlay-package.sh
+```powershell
+./scripts/build-overlay-package.ps1 -Version <version>
 ```
 
 The artifact is written to:

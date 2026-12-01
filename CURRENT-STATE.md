@@ -25,17 +25,17 @@ and private exports do not belong here.
 
 ## Current Releases
 
-These are the public installer defaults. Overlay `0.6.35` is an overlay-only
+These are the public installer defaults. Overlay `0.6.36` is an overlay-only
 release and preserves Windows agent `0.6.17` byte-for-byte. Previously published
 agent and overlay payloads are immutable; the next change ships as a new version.
 
-- Overlay version: `0.6.35`
+- Overlay version: `0.6.36`
 - Windows agent version: `0.6.17`
-- Overlay: `artifacts/librenms-windows-agent-overlay-0.6.35.tar.gz`
+- Overlay: `artifacts/librenms-windows-agent-overlay-0.6.36.tar.gz`
 - Windows MSI: `artifacts/librenms-windows-agent-0.6.17.msi`
 - Versioned agent config: `artifacts/librenms-windows-agent-config-0.6.17-win.json`
 - Checksums: `SHA256SUMS`
-- Overlay SHA256: `d2a1e02fe9d843637da27b816e07857cb8cae178c9111920d7764ba52a3df8c2`
+- Overlay SHA256: `bb108fcc3380a26389c027c2d7313919c41d10ad5362d4f31de4b266d854b6da`
 - Windows MSI SHA256: `8e588074498671a3772bb8ca5520f0734cba23d430b66eb04458038a411a96c9`
 - Versioned config SHA256: `94fd8b56e0ac2ca15f50dd0ffff1d3f9167032b4717aeecd5b091f336fbe404b`
 - Public overlay installer: `install.sh`
@@ -133,6 +133,8 @@ Horizon credentials remain only on the collector node, and local Windows
 telemetry stays independent. Both release artifacts and their public installers
 are published on GitHub `main`; the raw public bytes match `SHA256SUMS`.
 
+Overlay `0.6.36` introduces a small native compatibility adapter for LibreNMS 26.5.1 and 26.11.0, removes duplicate legacy parsing, preserves application/RRD identity, and adds explicit telemetry validity. Native matrix evidence and remaining runtime/rollout limits are in `docs/librenms-compatibility.md`. No deployed host changes through publication.
+
 ## Product Contract
 
 - Windows service: `LibreNMSWindowsAgent`
@@ -166,7 +168,7 @@ For an intentional release:
 For an agent-only release that preserves the current overlay:
 
 ```powershell
-.\scripts\build-release.ps1 -Version 0.6.17 -AgentOnly -OverlayVersion 0.6.35 -UpdateChecksums
+.\scripts\build-release.ps1 -Version 0.6.17 -AgentOnly -OverlayVersion 0.6.36 -UpdateChecksums
 ```
 
 Before publishing, review the full committed snapshot for secrets, private
@@ -182,14 +184,14 @@ fixtures.
 
 ## Next Recommended Action
 
-Windows agent `0.6.17` and overlay `0.6.35` are the installer defaults. Agent
+Windows agent `0.6.17` and overlay `0.6.36` are the installer defaults. Agent
 `0.6.17` is running on its canary host only; every other Windows host stays on its
 previous agent until an operator runs `install-agent.ps1` there. Roll the agent
 out at the operator's pace. Hosts still on `0.6.16` or older keep working with
 overlay `0.6.32` but report no SQL components, counters or LocalDB separation.
 
 Publishing changes no deployed node: the reapply timer uses its locally staged
-copy and downloads nothing. Deploy `0.6.35` to the management/web node and every
+copy and downloads nothing. Deploy `0.6.36` to the management/web node and every
 node that polls Windows-agent devices only when the operator authorizes rollout.
 After rollout, confirm SQL tab filters, disclosures/deep links, `sql_q_*` metrics,
 `sql_q_expires` and the existing SQL graphs on a device reporting SQL sections.

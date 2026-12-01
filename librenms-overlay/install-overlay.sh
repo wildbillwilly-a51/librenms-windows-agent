@@ -80,6 +80,10 @@ done < <(find "$payload_dir" -type f -name '*.php' -print0)
 
 echo "Installing overlay to $librenms_root"
 
+# Use native capability detection, not a release-number guess. The additive
+# module implements the newer interface and must never be installed on legacy core.
+integration="$(sudo -u librenms php "$payload_dir/windows-agent-overlay/integration-capabilities.php" "$librenms_root")"
+
 ensure_backup_dir() {
   if [[ "$dry_run" -eq 0 && "$backups_made" -eq 0 ]]; then
     sudo install -d -o librenms -g librenms "$backup_dir"
@@ -89,6 +93,10 @@ ensure_backup_dir() {
 while IFS= read -r rel || [[ -n "$rel" ]]; do
   rel="${rel%$'\r'}"
   [[ -z "$rel" || "$rel" == \#* ]] && continue
+  if [[ "$rel" == 'LibreNMS/Modules/WindowsAgent.php' && "$integration" != native* ]]; then
+    echo "Skipped native-only module on legacy core: $rel"
+    continue
+  fi
 
   src="$payload_dir/$rel"
   dest="$librenms_root/$rel"
@@ -138,9 +146,17 @@ export LIBRENMS_ROOT="\${LIBRENMS_ROOT:-$librenms_root}"
 export WINDOWS_AGENT_OVERLAY_STATE_ROOT="\${WINDOWS_AGENT_OVERLAY_STATE_ROOT:-$state_root}"
 exec bash "$state_root/current/install-overlay.sh" --librenms-root "\$LIBRENMS_ROOT" --state-root "\$WINDOWS_AGENT_OVERLAY_STATE_ROOT" "\$@"
 EOF
+  sudo install -d -o root -g root -m 0755 "$(dirname "$reapply_command")"
   sudo install -o root -g root -m 0755 "$reapply_tmp" "$reapply_command"
   rm -f "$reapply_tmp"
   echo "Installed reapply command: $reapply_command"
+fi
+
+if [[ "$dry_run" -eq 0 && "$integration" == 'native missing' ]]; then
+  sudo -u librenms php "$librenms_root/windows-agent-overlay/integration-capabilities.php" "$librenms_root" --enable
+fi
+if [[ "$dry_run" -eq 0 ]]; then
+  sudo -u librenms php "$librenms_root/windows-agent-overlay/integration-capabilities.php" "$librenms_root" --migrate-ownership
 fi
 
 if [[ "$dry_run" -eq 1 ]]; then

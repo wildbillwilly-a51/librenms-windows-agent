@@ -1,5 +1,21 @@
 # Changelog
 
+## Overlay 0.6.36 - 2026-11-30
+
+- Support native LibreNMS 26.11.0 Windows Agent polling and first application
+  registration through an additive module and a small compatibility adapter.
+  Keep the 26.5.1 legacy handler and remove duplicate cache-based parsing.
+- Preserve application/RRD identity, respect soft deletion, and keep native
+  SNMP discovery from retiring agent-owned applications. Installation migrates
+  active legacy ownership metadata without restoring deleted rows.
+- Publish explicit current/stale/unknown/malformed telemetry validity without
+  deleting retained SQL or independent central Horizon data. Existing RRD
+  schemas and Windows agent 0.6.17 are unchanged. No alert rules are enabled.
+- Add reusable native integration checks, backward PHP fixture checks, package
+  reapply/core-refresh tests, and a bounded compatibility/early-warning CI design.
+- Create the standard reapply-command directory during installation. Rollback
+  disables the additive module before removing its files.
+
 ## Overlay 0.6.35 - 2026-11-13
 
 - Pod discovery accepts any Connection Server named `<site>-<name>` in the pod's

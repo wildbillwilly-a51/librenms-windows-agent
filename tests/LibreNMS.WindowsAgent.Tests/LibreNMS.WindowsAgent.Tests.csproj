@@ -7,7 +7,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="..\..\src\LibreNMS.WindowsAgent.Service\Collectors\AgentMetadataCollector.cs" Link="Contract\AgentMetadataCollector.cs" />
+    <Compile Include="..\..\src\LibreNMS.WindowsAgent.Service\Collectors\CollectorBase.cs" Link="Contract\CollectorBase.cs" />
     <ProjectReference Include="..\..\src\LibreNMS.WindowsAgent.Core\LibreNMS.WindowsAgent.Core.csproj" />
     <None Include="..\fixtures\horizon-health-policy.json" Link="fixtures\horizon-health-policy.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\fixtures\agent-metadata-contract.json" Link="fixtures\agent-metadata-contract.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

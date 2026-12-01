@@ -1,6 +1,14 @@
 <?php
 
 $data = is_array($app->data ?? null) ? $app->data : [];
+$telemetry = $data['agent_poll_health'] ?? null;
+if (is_array($telemetry) && (empty($telemetry['valid']) || (int) ($telemetry['expires'] ?? 0) <= time())) {
+    $telemetry_state = ($telemetry['state'] ?? 'unknown') === 'current' ? 'stale' : ($telemetry['state'] ?? 'unknown');
+    echo '<div class="alert alert-warning">Windows Agent telemetry: '
+        . htmlspecialchars((string) $telemetry_state, ENT_QUOTES, 'UTF-8')
+        . (empty($telemetry['reason']) ? '' : ' (' . htmlspecialchars(str_replace('_', ' ', (string) $telemetry['reason']), ENT_QUOTES, 'UTF-8') . ')')
+        . '. Windows and SQL inventory is last observed; fresh host health is unknown. Central Horizon collection is independent.</div>';
+}
 $agent = $data['agent'] ?? [];
 $windows_os = $data['windows_os'] ?? [];
 $roles = $data['roles'] ?? [];

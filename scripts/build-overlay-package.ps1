@@ -34,8 +34,12 @@ if (-not (Test-Path -LiteralPath (Join-Path $overlayRoot 'includes'))) {
 New-Item -ItemType Directory -Force -Path $payloadRoot, $supportRoot, $ArtifactsDir | Out-Null
 try {
     Copy-Item -LiteralPath (Join-Path $overlayRoot 'includes') -Destination $payloadRoot -Recurse -Force
+    $nativeModuleRoot = Join-Path $payloadRoot 'LibreNMS/Modules'
+    New-Item -ItemType Directory -Force -Path $nativeModuleRoot | Out-Null
+    Copy-Item -LiteralPath (Join-Path $overlayRoot 'native-modules/WindowsAgent.php') -Destination $nativeModuleRoot
     foreach ($tool in @(
         'validate-app.php',
+        'integration-capabilities.php',
         'delete-apps.php',
         'horizon-central-lib.php',
         'horizon-central-coordination.php',

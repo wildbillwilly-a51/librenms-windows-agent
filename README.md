@@ -7,7 +7,7 @@ The Windows agent listens on TCP `6556` and emits Checkmk-style
 `windows_agent_*` sections. The LibreNMS overlay teaches LibreNMS how to parse
 those sections and show the `Windows Agent` application.
 
-The current published overlay is `0.6.35` and the current Windows agent is
+The current published overlay is `0.6.36` and the current Windows agent is
 `0.6.17`. They are versioned independently. See `CURRENT-STATE.md` for release
 status.
 
@@ -15,6 +15,10 @@ Overlay `0.6.34` added optional Horizon pool reporters, so each pool's alert
 metrics live on one pod server at a time instead of on every member (see the
 central Horizon section below). Overlay `0.6.35` lets discovery accept
 gateway-named pod members and backs off a site whose Horizon login is rejected.
+
+Overlay `0.6.36` repairs native LibreNMS 26.11.0 polling and first application registration, preserves 26.5.1, prevents duplicate legacy parsing, and records explicit telemetry validity. Windows agent `0.6.17` is unchanged. See [compatibility, native tests, limits and rollback](docs/librenms-compatibility.md).
+
+On 26.11.0, enable the device's native UnixAgent polling method. Installation adds the Windows Agent module through the native loader; it does not enable new device connection methods across the inventory. Include `windows-agent` when overriding poll modules at the command line.
 
 ## Primary Runbook
 
@@ -429,7 +433,7 @@ curl -fsSL https://raw.githubusercontent.com/wildbillwilly-a51/librenms-windows-
 Install a specific overlay version:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/wildbillwilly-a51/librenms-windows-agent/main/install.sh | sudo bash -s -- --version 0.6.35
+curl -fsSL https://raw.githubusercontent.com/wildbillwilly-a51/librenms-windows-agent/main/install.sh | sudo bash -s -- --version 0.6.36
 ```
 
 Preview without changing the node:

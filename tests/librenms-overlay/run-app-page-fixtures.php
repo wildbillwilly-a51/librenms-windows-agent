@@ -56,6 +56,7 @@ namespace App\Models {
     final class Application
     {
         public int $app_id;
+        public int $device_id = 0;
         public array $data = [];
 
         public function __construct(int $appId)
@@ -101,6 +102,7 @@ namespace {
     final class LibreNMSAppPageFixtureApp implements ArrayAccess
     {
         public int $app_id;
+        public int $device_id = 0;
         public array $data;
 
         public function __construct(int $appId, array $data)
@@ -204,7 +206,7 @@ namespace {
     }
 
     $repoRoot = dirname(__DIR__, 2);
-    $parserPath = $repoRoot . '/librenms-overlay/includes/polling/unix-agent/windows_agent.inc.php';
+    $parserPath = $repoRoot . '/librenms-overlay/includes/windows-agent/parser.inc.php';
     $pagePath = $repoRoot . '/librenms-overlay/includes/html/pages/device/apps/windows-agent.inc.php';
     $fixtureDir = __DIR__ . '/fixtures';
     $fixtures = glob($fixtureDir . '/*.json') ?: [];

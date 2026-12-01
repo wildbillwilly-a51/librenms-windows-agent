@@ -1,0 +1,40 @@
+<?php
+
+require __DIR__ . '/../../librenms-overlay/includes/windows-agent/telemetry-health.inc.php';
+use WindowsAgentOverlay\TelemetryHealth;
+
+$now = 1800000000;
+$header = 'version=0.6.17.0 protocol=checkmk host=server.example.test utc=' . gmdate('Y-m-d\TH:i:s\Z', $now);
+$data = ['windows_agent' => $header];
+$tests = 0;
+$check = static function ($ok, $name) use (&$tests) { if (! $ok) throw new RuntimeException($name); $tests++; };
+$fresh = TelemetryHealth::evaluate($data, [], $now);
+$check($fresh['valid'] && $fresh['expires'] === $now + 900, 'fresh timestamp');
+$check(TelemetryHealth::evaluate(['windows_agent' => str_replace('Z', '.1234567Z', $header)], [], $now)['valid'], 'agent round-trip timestamp');
+$repeat = TelemetryHealth::evaluate($data, $fresh, $now + 400);
+$check($repeat['expires'] === $fresh['expires'], 'repeated payload cannot extend expiry');
+$check(TelemetryHealth::evaluate($data, $repeat, $now + 900)['state'] === 'stale', 'absolute expiry');
+$check(TelemetryHealth::evaluate([], $fresh, $now)['state'] === 'unknown', 'missing input');
+$check(TelemetryHealth::evaluate(['windows_agent' => 'garbage'], $fresh, $now)['state'] === 'malformed', 'malformed input');
+$check(TelemetryHealth::evaluate(['windows_agent' => []], [], $now)['state'] === 'malformed', 'array header');
+$check(TelemetryHealth::evaluate($data + ['windows_agent_cpu' => []], [], $now)['state'] === 'malformed', 'array body');
+$check(! TelemetryHealth::evaluate(['windows_agent' => str_replace(gmdate('Y-m-d\TH:i:s\Z', $now), '2027-02-30T00:00:00Z', $header)], [], $now)['valid'], 'invalid calendar date');
+$check(! TelemetryHealth::evaluate($data, [], $now - 121)['valid'], 'future clock skew');
+$check(TelemetryHealth::metrics($fresh)['agent_data_valid'] === 1, 'additive metric contract');
+$future = TelemetryHealth::evaluate($data, [], $now - 60);
+$interrupted = TelemetryHealth::evaluate(['windows_agent' => str_replace(gmdate('Y-m-d\TH:i:s\Z', $now), '2000-01-01T00:00:00Z', $header)], $future, $now - 30);
+$check(TelemetryHealth::evaluate($data, $interrupted, $now)['expires'] === $future['expires'], 'intervening bad observation cannot renew accepted validity');
+$contract = json_decode(file_get_contents(__DIR__ . '/../fixtures/agent-metadata-contract.json'), true, 512, JSON_THROW_ON_ERROR);
+preg_match('/utc=(\S+)/', $contract['metadata_header'], $metadata);
+$realNow = strtotime($metadata[1]);
+$real = TelemetryHealth::evaluate(['windows_agent' => $contract['metadata_header']], [], $realNow);
+$check($real['valid'] && $real['responding'], 'actual AgentMetadataCollector source contract');
+preg_match('/<<<windows_agent>>>\s*([^\r\n]+)/', $contract['cache_warming_payload'], $warm);
+$warming = TelemetryHealth::evaluate(['windows_agent' => $warm[1]], $real, $realNow);
+$check(! $warming['valid'] && $warming['reason'] === 'cache_warming' && $warming['responding'], 'actual AgentServer warming contract');
+$skew = TelemetryHealth::evaluate(['windows_agent' => $contract['metadata_header']], [], $realNow - 300);
+$check($skew['state'] === 'unknown' && $skew['reason'] === 'clock_skew' && $skew['responding'], 'clock skew is distinct from malformed data and transport');
+$newer = TelemetryHealth::evaluate($data, [], $now);
+$older = ['windows_agent' => str_replace(gmdate('Y-m-d\TH:i:s\Z', $now), gmdate('Y-m-d\TH:i:s\Z', $now - 30), $header)];
+$check(TelemetryHealth::evaluate($older, $newer, $now)['reason'] === 'older_observation', 'older replay cannot replace a newer accepted observation');
+echo "Passed $tests telemetry health checks\n";

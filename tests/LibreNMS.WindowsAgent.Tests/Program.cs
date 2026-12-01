@@ -13,11 +13,17 @@ namespace LibreNMS.WindowsAgent.Tests
 {
     internal static class Program
     {
-        private static int Main()
+        private static int Main(string[] args)
         {
+            if (args.Length == 2 && args[0] == "--export-metadata-contract")
+            {
+                AgentMetadataContract.Export(args[1]);
+                return 0;
+            }
             var tests = new (string Name, Action Test)[]
             {
                 ("renderer emits checkmk sections", RendererEmitsCheckmkSections),
+                ("actual agent metadata and warming contract", AgentMetadataContract.Verify),
                 ("renderer stamps performance payload bytes", RendererStampsPerformancePayloadBytes),
                 ("renderer stamps public performance payload bytes", RendererStampsPublicPerformancePayloadBytes),
                 ("local check quoting", LocalCheckQuoting),

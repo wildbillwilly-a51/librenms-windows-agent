@@ -1,5 +1,32 @@
 # Work Log
 
+## 2026-11-30 (Overlay 0.6.36: native LibreNMS compatibility)
+
+- Reconciled source with published 0.6.35; preserved independent feature branches
+  and immutable releases. Reproduced missing first registration on 26.11.0 and
+  demonstrated two parser executions in one 26.5.1 SNMP-plus-agent poll.
+- Added native capability detection, an additive module, isolated shared parser,
+  stable registration and absolute telemetry validity. Partial validity updates
+  preserve sibling SQL/Horizon data and metrics. Soft deletion requires explicit
+  restoration; new agent-owned apps survive SNMP discovery.
+- Validation: native retained-lab checks on both tagged cores; reusable isolated
+  harness; package install, repeated reapply and full overlay-file loss/recovery;
+  existing parser/page/Horizon/reporter/SQL fixtures on PHP 8.3 and 8.4, five SQL
+  graph renders, 16 telemetry checks, source/package lint and 94 portable checks.
+  Exact result receipts and image identities remain outside the public tree.
+- Native tests use headers produced by the actual metadata collector and cache
+  warming renderer (`checkmk_tcp`, four-part version, round-trip UTC). Coverage
+  includes reachability versus clock/collector validity, normal full polling,
+  explicit module overrides and stable validity-metric identity through recovery.
+- Claude reviewed design and corrected implementation. The lead separately
+  verified final test-harness credential generation/log redaction after that
+  review; no fixed database credential is embedded in the reusable harness.
+- The official images use Alpine/PHP 8.4. PHP 8.3 coverage is source/fixture
+  validation, not native Ubuntu deployment certification. Legacy agent-only
+  connection failure falls back to absolute expiry. Future releases, distributed
+  storage and production rollout remain separate acceptance work. No host was
+  deployed, and notification-policy behavior is outside this change.
+
 ## 2026-11-13 (Overlay 0.6.35: discovery member rule and back-off)
 
 - A real pod rejected by discovery: its gateway-named server is a Connection
@@ -43,7 +70,7 @@
   after 0.6.32 live acceptance found the native tooltip markup defect. Package
   the reviewed native-HTML correction; set installer/capability default to
   0.6.33. Preserve both prior overlay artifacts and agent 0.6.17 bytes.
-- Release validation: 93 portable checks; all four extracted-package PHP suites,
+- Release validation: 94 portable checks; all four extracted-package PHP suites,
   82 packaged PHP lints and 83 source/payload comparisons; shell syntax,
   unchanged SQL RRD definitions, and preserved agent source/installer/artifacts.
   Reuse the correction's source-bound native golden/negative-control and ten

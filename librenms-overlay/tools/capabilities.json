@@ -1,8 +1,10 @@
 {
   "product": "librenms-windows-agent-overlay",
-  "overlay_version": "0.6.35",
+  "overlay_version": "0.6.36",
   "configuration_schema_version": 2,
   "capabilities": {
+    "librenms_native_polling_adapter": 1,
+    "windows_agent_telemetry_validity": 1,
     "horizon_trigger_producer": 1,
     "horizon_central_worker": 1,
     "horizon_pod_discovery": 1,
