@@ -109,28 +109,59 @@ function Assert-MsiInstallBehavior {
     }
     $configFile = Get-MsiTableValue $MsiPath "SELECT ``FileName`` FROM ``File`` WHERE ``File``='AgentConfigFile'"
     if ($configFile -notmatch 'agent\.json$') { throw 'The MSI does not contain the default agent.json file.' }
-    $domainFirewallPort = Get-MsiTableValue $MsiPath "SELECT ``Port`` FROM ``Wix5FirewallException`` WHERE ``Wix5FirewallException``='AgentFirewallDomain'"
-    $privateFirewallPort = Get-MsiTableValue $MsiPath "SELECT ``Port`` FROM ``Wix5FirewallException`` WHERE ``Wix5FirewallException``='AgentFirewallPrivate'"
-    if ($domainFirewallPort -ne '6556' -or $privateFirewallPort -ne '6556') {
-        throw 'The MSI does not contain both native TCP 6556 firewall rules.'
+    # install-agent.ps1 owns the firewall rule so it can be scoped to allowed pollers;
+    # an MSI-owned rule would be unscoped and would come back on every repair.
+    $firewallTable = Get-MsiTableValue $MsiPath "SELECT ``Name`` FROM ``_Tables`` WHERE ``Name``='Wix5FirewallException'"
+    if ($firewallTable) {
+        throw 'The MSI must not create firewall rules; install-agent.ps1 owns the scoped rule.'
     }
-    $domainFirewallAttributes = Get-MsiTableValue $MsiPath "SELECT ``Attributes`` FROM ``Wix5FirewallException`` WHERE ``Wix5FirewallException``='AgentFirewallDomain'"
-    $privateFirewallAttributes = Get-MsiTableValue $MsiPath "SELECT ``Attributes`` FROM ``Wix5FirewallException`` WHERE ``Wix5FirewallException``='AgentFirewallPrivate'"
-    if ((([int]$domainFirewallAttributes -band 1) -eq 0) -or (([int]$privateFirewallAttributes -band 1) -eq 0)) {
-        throw 'Firewall registration must not roll back an otherwise valid agent installation.'
+    # WiX util ServiceConfig (the native MSI failure-actions table is unreliable).
+    # Columns: 4-6 first/second/third action, 7 reset days, 8 restart delay seconds.
+    $serviceConfigQuery = "SELECT * FROM ``Wix4ServiceConfig`` WHERE ``ServiceName``='LibreNMSWindowsAgent'"
+    $failureActions = @(4, 5, 6 | ForEach-Object { Get-MsiTableValue $MsiPath $serviceConfigQuery $_ }) -join ','
+    $failureReset = Get-MsiTableValue $MsiPath $serviceConfigQuery 7
+    $failureDelay = Get-MsiTableValue $MsiPath $serviceConfigQuery 8
+    if ($failureActions -ne 'restart,restart,restart' -or $failureReset -ne '1' -or $failureDelay -ne '60') {
+        throw "The MSI must configure service restart on failure (found actions '$failureActions', reset days '$failureReset', delay '$failureDelay')."
+    }
+}
+
+function Assert-PublicCompiledPayload {
+    param([IO.FileInfo[]]$Binaries, [string[]]$PrivateBuildPaths)
+    foreach ($binary in $Binaries) {
+        $bytes = [IO.File]::ReadAllBytes($binary.FullName)
+        $texts = @([Text.Encoding]::ASCII.GetString($bytes), [Text.Encoding]::Unicode.GetString($bytes))
+        # .NET user-string heap entries are not aligned. Cover both UTF-16 offsets.
+        if ($bytes.Length -gt 1) { $texts += [Text.Encoding]::Unicode.GetString($bytes, 1, $bytes.Length - 1) }
+        foreach ($text in $texts) {
+            foreach ($privatePath in $PrivateBuildPaths) {
+                if ($text.IndexOf($privatePath, [StringComparison]::OrdinalIgnoreCase) -ge 0 -or
+                    $text.IndexOf($privatePath.Replace('\', '/'), [StringComparison]::OrdinalIgnoreCase) -ge 0) {
+                    throw "Compiled payload contains a private build path: $($binary.Name)."
+                }
+            }
+        }
     }
 }
 
 New-Item -ItemType Directory -Force -Path $workRoot, $payloadDir, $assetsDir, $msiOutputDir, $ArtifactsDir | Out-Null
 try {
     $serviceProject = Join-Path $repoRoot 'src\LibreNMS.WindowsAgent.Service\LibreNMS.WindowsAgent.Service.csproj'
-    & dotnet build $serviceProject -c $Configuration -p:DebugType=None -p:DebugSymbols=false
+    # Rebuild: incremental compiler inputs do not reliably account for changed
+    # symbol options after native tests built the same target with developer PDBs.
+    & dotnet build $serviceProject -c $Configuration --no-incremental -p:DebugType=None -p:DebugSymbols=false "-p:PathMap=$repoRoot=/_/"
     if ($LASTEXITCODE -ne 0) { throw 'Windows agent build failed.' }
 
     $buildOutput = Join-Path $repoRoot "src\LibreNMS.WindowsAgent.Service\bin\$Configuration\net462"
     foreach ($name in @('LibreNMS.WindowsAgent.Service.exe', 'LibreNMS.WindowsAgent.Service.exe.config', 'LibreNMS.WindowsAgent.Core.dll')) {
         Copy-Item -LiteralPath (Join-Path $buildOutput $name) -Destination $payloadDir -Force
     }
+
+    # Check the actual compiled payload, not only source/config or compressed MSI
+    # bytes. Developer builds can embed a local PDB path even without a .pdb file.
+    $privateBuildPaths = @([string]$repoRoot, [Environment]::GetFolderPath('UserProfile')) | Where-Object { $_ }
+    $binaries = @(Get-ChildItem -LiteralPath $payloadDir -File | Where-Object { $_.Extension -in @('.exe', '.dll') })
+    Assert-PublicCompiledPayload -Binaries $binaries -PrivateBuildPaths $privateBuildPaths
 
     $config = Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'samples\agent.json') | ConvertFrom-Json
     $config.listener.allowedClients = @()
@@ -175,5 +206,11 @@ try {
     Write-Output $targetConfig
     Write-Output $targetMsi
 } finally {
-    Remove-Item -LiteralPath $workRoot -Recurse -Force -ErrorAction SilentlyContinue
+    $resolvedWorkRoot = [IO.Path]::GetFullPath($workRoot)
+    $resolvedTempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
+    if (-not $resolvedWorkRoot.StartsWith($resolvedTempRoot, [StringComparison]::OrdinalIgnoreCase) -or
+        [IO.Path]::GetFileName($resolvedWorkRoot) -notlike 'librenms-windows-agent-msi-*') {
+        throw 'Refusing to clean an MSI build directory outside the generated temporary path.'
+    }
+    Remove-Item -LiteralPath $resolvedWorkRoot -Recurse -Force -ErrorAction SilentlyContinue
 }

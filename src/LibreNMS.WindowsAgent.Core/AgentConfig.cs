@@ -17,6 +17,7 @@ namespace LibreNMS.WindowsAgent.Core
         public List<string> AllowedClients { get; set; } = new List<string>();
         public int CacheRefreshSeconds { get; set; } = 240;
         public int InitialCacheWaitSeconds { get; set; } = 2;
+        public int WatchdogSeconds { get; set; } = AgentWatchdog.DefaultSeconds;
     }
 
     public sealed class CollectorConfig

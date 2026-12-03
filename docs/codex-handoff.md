@@ -2,33 +2,52 @@
 
 ## Objective
 
-Repair Windows Agent integration across LibreNMS 26.5.1 and 26.11.0 without
-replacing core modules, changing the agent protocol or deploying a host.
+Finish and publish Windows agent hardening while preserving overlay 0.6.36 and
+all immutable prior releases. Leave installed-host rollout explicit.
 
 ## Current State
 
-Overlay 0.6.36 is the promoted installer default. A small compatibility adapter,
-isolated shared parser and capability-gated additive module support both tagged
-cores. Stable application/RRD identities and SQL/Horizon data are retained.
-The Windows agent 0.6.17 MSI/config and previously published artifacts are unchanged.
-Claude reviewed the design and final corrective diff through work-partners.
+Agent 0.6.19 is the promoted installer default, reconciled from the preserved
+0.6.18 branch onto current main. MSI/config and installer default are aligned;
+overlay 0.6.36 is unchanged. Original worktrees are preserved. Existing canaries
+still run unpublished 0.6.18 bytes built before the final watchdog read fix;
+none has been upgraded to the final 0.6.19 MSI by this task. Private deployment
+identities and evidence remain outside the public source.
 
 ## Validation Completed
 
-- Real producer-source metadata/warming contracts at native TCP endpoints;
-  26 old-core and 30 target-core checks, including normal first full polling.
-- Package install, ownership migration, repeated reapply, full overlay-file
-  loss/recovery, and native rollback preserving data/metrics/RRD identity.
-- PHP 8.3/8.4 parser39/page39/SQL32/Horizon38/reporter17 fixtures, five SQL graph
-  renders, 16 telemetry checks, 94 portable checks, source/package lint and shell syntax.
-- Exact package checksum and immutable prior artifacts checked. Native evidence
-  remains outside the public tree; see docs/librenms-compatibility.md and work log.
+- 106 portable checks; 3 native Windows Framework job/socket checks; 14 installer
+  assertions; real standard-user PowerShell 5.1 COM lookup, without rule changes.
+- Five compiled-payload privacy checks (including both UTF-16 offsets), actual
+  extracted binary/path/string audits, and a forced clean mapped-path build.
+- Agent-only build and exact MSI administrative extraction, version/config and
+  recovery/MSI table checks. All earlier artifacts and overlay bytes preserved.
+- Real producer metadata/warming fixture regenerated for 0.6.19; native old/new
+  LibreNMS checks26/30, package install/reapply/rollback; PHP parser39/page39/
+  SQL32/Horizon38/reporter17/telemetry16 and 88 source lint checks.
+- Bounded read-only canary checks found fresh, advancing 0.6.18 telemetry. One
+  TCP connection gap recovered with no demonstrated cause; privileged health
+  inspection was incomplete. No endpoint, firewall or alert changes.
 
 ## Relevant Decisions
 
-The installed module owns modern parsing regardless of native selection overrides.
-Legacy parser runs once; soft deletion is respected; active legacy ownership is
-migrated before discovery resumes. Source expiry is absolute; warm/skewed agents
-remain reachable while telemetry is unknown. Legacy immediate-failure limits,
-cache refresh bounds, native Ubuntu/distributed and future-core limits are explicit
-in the compatibility document. No production deployment or alert-policy change.
+Use 0.6.19 rather than recut earlier canary identity. Keep optional allowlists
+and preserved settings. Firewall verification is preflighted; after deletion,
+replacement rules are still attempted even if later verification fails. Such
+failures leave the MSI installed but fail the overall bootstrap. The native
+forced-deadline test does not prove sustained backpressure or interruption of
+an already-pending write. See docs/agent-hardening.md for scope and limitations.
+
+## Validation Remaining
+
+Claude accepted the final corrective source and packaging correction; exact MSI
+extraction passed. The lead verified the later UTF-16 guard alignment correction.
+Publication requires the committed snapshot/history/archive safety audit.
+Controlled final-MSI service installation,
+full elevated clean-machine acceptance, direct 0.6.11 upgrade, and native Ubuntu/
+distributed integration remain deployment gates. No fleet GO is implied.
+
+## Next Action
+
+Complete release audit/publication, then report the exact release and remaining
+canary/rollout boundary without changing installed hosts implicitly.

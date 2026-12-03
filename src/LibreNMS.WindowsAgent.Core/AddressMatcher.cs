@@ -30,6 +30,13 @@ namespace LibreNMS.WindowsAgent.Core
                 return false;
             }
 
+            // Local connections are always allowed so the installer's readiness check and
+            // on-host troubleshooting keep working under a poller-only allowlist.
+            if (IPAddress.IsLoopback(MapToIPv4IfPossible(address)))
+            {
+                return true;
+            }
+
             foreach (var rule in _rules)
             {
                 if (rule == "*")

@@ -15,6 +15,36 @@
   reapply/core-refresh tests, and a bounded compatibility/early-warning CI design.
 - Create the standard reapply-command directory during installation. Rollback
   disables the additive module before removing its files.
+## Windows agent 0.6.19 - 2026-12-03
+
+- `install-agent.ps1 -AllowedClients` limits who can read the agent to listed
+  pollers (IP addresses or CIDR ranges) and scopes the firewall rule to the same
+  list. Upgrades keep the saved list; earlier installers cleared it on every
+  run. Connections from the host itself are always accepted. Without a list the
+  agent still answers any client, as before.
+- The MSI no longer creates an unscoped firewall rule and now tells Windows to
+  restart the service after an unexpected exit. A direct MSI install opens no
+  port; the one-command installer owns the rule. The installer also removes the
+  unscoped rule that agents up to 0.6.13 created, which later upgrades had left
+  in place.
+- The agent restarts itself if collection stalls: when no snapshot completes
+  within `listener.watchdogSeconds` (default 900, never under three refresh
+  intervals, `0` disables) or a timed-out collector stays unfinished that long,
+  it logs the collector involved and exits for Windows to restart it. A
+  collector is no longer started again while its previous timed-out run is
+  still going.
+- The agent log is capped at about 10 MB with one rolled copy, and a failed
+  log write can no longer stop collection.
+- Concurrent connections are limited and slow readers are disconnected.
+  Helper processes are stopped on cancellation and cannot outlive the service.
+- The installer reports success only after the agent returns a complete
+  snapshot, waiting up to two minutes for the first collection.
+- Protocol sections, application identity and RRD schemas are unchanged.
+- Publish as 0.6.19 to distinguish final bytes from the earlier 0.6.18 canary.
+  Verify old firewall-rule removal instead of trusting netsh exit 1; fail the
+  bootstrap when hardening is incomplete while retaining the installed MSI.
+  Acquire the socket stream before arming its deadline, and add native Windows
+  child-job/socket tests plus installer boundary checks. Overlay 0.6.36 is unchanged.
 
 ## Overlay 0.6.35 - 2026-11-13
 

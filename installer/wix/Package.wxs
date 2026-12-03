@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Wix
   xmlns="http://wixtoolset.org/schemas/v4/wxs"
-  xmlns:firewall="http://wixtoolset.org/schemas/v4/wxs/firewall">
+  xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
   <Package
     Name="LibreNMS Windows Agent"
     Manufacturer="LibreNMS Windows Agent"
@@ -39,26 +39,7 @@
 
     <ComponentGroup Id="AgentComponents">
       <Component Id="ServiceExecutable" Directory="INSTALLFOLDER" Guid="{2E9EB844-932D-4868-A4BC-4B1F6B731262}">
-        <File Id="ServiceExe" Source="$(var.PayloadDir)\LibreNMS.WindowsAgent.Service.exe" KeyPath="yes">
-          <firewall:FirewallException
-            Id="AgentFirewallDomain"
-            Name="LibreNMS Windows Agent TCP 6556 (Domain)"
-            Description="Allow LibreNMS pollers to reach the LibreNMS Windows Agent."
-            IgnoreFailure="yes"
-            Port="6556"
-            Protocol="tcp"
-            Profile="domain"
-            Scope="any" />
-          <firewall:FirewallException
-            Id="AgentFirewallPrivate"
-            Name="LibreNMS Windows Agent TCP 6556 (Private)"
-            Description="Allow LibreNMS pollers to reach the LibreNMS Windows Agent."
-            IgnoreFailure="yes"
-            Port="6556"
-            Protocol="tcp"
-            Profile="private"
-            Scope="any" />
-        </File>
+        <File Id="ServiceExe" Source="$(var.PayloadDir)\LibreNMS.WindowsAgent.Service.exe" KeyPath="yes" />
         <ServiceInstall
           Id="ServiceInstall"
           Type="ownProcess"
@@ -67,7 +48,17 @@
           Description="LibreNMS-first Checkmk-compatible Windows monitoring agent."
           Start="auto"
           ErrorControl="normal"
-          Arguments="--config &quot;[DATADIR]agent.json&quot;" />
+          Arguments="--config &quot;[DATADIR]agent.json&quot;">
+          <!-- Restart after any unexpected exit, including a watchdog exit. The
+               firewall rule is owned by install-agent.ps1 so it can be scoped to
+               the allowed pollers; a direct MSI install opens no firewall port. -->
+          <util:ServiceConfig
+            FirstFailureActionType="restart"
+            SecondFailureActionType="restart"
+            ThirdFailureActionType="restart"
+            RestartServiceDelayInSeconds="60"
+            ResetPeriodInDays="1" />
+        </ServiceInstall>
         <ServiceControl
           Id="ServiceControl"
           Name="LibreNMSWindowsAgent"

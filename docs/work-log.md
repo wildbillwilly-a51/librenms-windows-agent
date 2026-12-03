@@ -1,5 +1,51 @@
 # Work Log
 
+## 2026-12-03 (Windows agent 0.6.19 hardening release)
+
+- Reconciled the preserved 0.6.18 hardening branch with overlay 0.6.36. Use a
+  new agent version so final bytes remain distinguishable from earlier canaries;
+  preserve all published artifacts and the overlay bytes. The Windows metadata
+  producer is unchanged apart from its assembly version; regenerate its shared
+  synthetic wire fixture from the actual source.
+- Retain allowlist/firewall scoping, bounded logging/client handling, the
+  snapshot/unfinished-collector watchdog, Windows recovery and service child-job
+  cleanup. Verify legacy-rule removal, preflight the verification API before
+  deletion, still attempt replacements after later verification failure, and
+  report incomplete hardening without rolling back an already committed MSI.
+  Acquire the socket stream before its close deadline can run.
+- Validation: 106 portable checks; three native Windows Framework checks using
+  the actual service job and socket writer; 14 installer assertions; real
+  read-only firewall COM lookup on standard-user Windows PowerShell 5.1;
+  agent-only release build, exact MSI extraction/config validation and MSI table
+  assertions. The forced immediate deadline proves real socket closure and
+  handler completion, not interruption of an already-pending write or sustained
+  backpressure at the default threshold.
+- Native LibreNMS integration with the regenerated 0.6.19 wire fixture passed
+  26 checks on 26.5.1 and 30 on 26.11.0, including first registration, changing
+  values, isolation, install/reapply and rollback. PHP parser39/page39/SQL32/
+  Horizon38/reporter17/telemetry16 and 88 source lint checks passed. Test resources
+  were removed on exit. Operational evidence remains outside the public tree.
+- Earlier 0.6.18 canaries responded with advancing timestamps during a bounded
+  follow-up. One endpoint had a transient TCP connection gap that recovered;
+  its cause is unconfirmed and privileged health inspection was incomplete.
+  Final 0.6.19 has not been service-installed by these tests. Controlled rollout,
+  the full elevated clean-machine matrix and direct 0.6.11 upgrade remain
+  installation-specific acceptance. No fleet or overlay deployment, alert
+  handling, production configuration change or access-policy change was made.
+- Claude challenged the design, reviewed the imported hardening and corrective
+  source, and separated publication requirements from operational rollout gates.
+- Extracted-payload audit caught local PDB paths in an unpublished candidate:
+  incremental compilation reused developer assemblies despite no-symbol options.
+  Force a clean mapped-path service build and check actual staged binaries for
+  private build paths before packaging. Rebuild and revalidate the unpublished
+  candidate; no published version was overwritten. The prior 0.6.17 compiled
+  payload was independently checked and remains unchanged.
+- Claude reviewed the packaging correction. The lead additionally closed the
+  UTF-16 offset gap in the compiled-path guard and verified five privacy cases
+  plus the actual extracted final binaries. Secret scanning also covered
+  extracted ASCII/UTF-16 binary strings, rather than relying on a scanner's
+  default treatment of binary files.
+
 ## 2026-11-30 (Overlay 0.6.36: native LibreNMS compatibility)
 
 - Reconciled source with published 0.6.35; preserved independent feature branches
@@ -26,6 +72,41 @@
   connection failure falls back to absolute expiry. Future releases, distributed
   storage and production rollout remain separate acceptance work. No host was
   deployed, and notification-policy behavior is outside this change.
+## 2026-11-24 (Windows agent 0.6.18 hardening, unreleased)
+
+- Pre-rollout review with Codex of agent 0.6.17 for primary servers found:
+  agent and firewall open to any client, with the installer clearing any
+  allowlist on upgrade; collector timeouts ineffective for synchronous
+  collectors, so a hung query could freeze data indefinitely; unbounded log
+  that could stop collection on a write failure; no service recovery action.
+- Owner asked for low-maintenance fixes in the public agent rather than a
+  redesign. Chosen with Codex: installer-owned scoped firewall and preserved
+  allowlist; service watchdog plus Windows restart instead of collector
+  isolation; capped log; connection cap and write deadline; kill-on-close job
+  for helper processes; stricter installer readiness check.
+- Validation: 105 portable checks (12 new); MSI build checks assert no MSI
+  firewall table and the restart configuration; installer parses and its
+  allowlist validation was exercised on Windows PowerShell 5.1. Canary on a
+  Windows Server 2012 R2 / PowerShell 4.0 SQL host through the one-command
+  installer from local staging: upgrade from 0.6.17 kept the configuration,
+  applied the allowlist and scoped firewall rules, readiness waited through the
+  warming placeholder; a non-poller was rejected while pollers kept polling
+  and LibreNMS reported the new version; a killed process and a forced
+  watchdog exit were each restarted by Windows about 60 seconds later.
+- Canaries on three more test servers (Server 2019 and 2022, from 0.6.16 and
+  0.6.13) also succeeded: allowlist applied, scoped rules, restart recovery
+  configured, a non-poller rejected, LibreNMS reporting the new version. The
+  0.6.13 host still had that version's unscoped port rule under the bare name
+  `LibreNMS Windows Agent TCP 6556`, which no later upgrade removed; the
+  installer now deletes it (netsh matches rule names exactly, so the two
+  current rules are untouched). Re-running the updated installer on that host
+  removed the legacy rule and left only the two scoped rules.
+- Not yet exercised: a write blocked long enough to hit the deadline (Windows
+  buffered even a 32 MB response for a non-reading loopback client), helper
+  cleanup with a child actually running, and the upgrade from 0.6.11. Codex
+  reviewed the implementation
+  and the follow-up fixes; the last fix (re-checking stuck runs when read) is
+  covered by tests but was not re-reviewed.
 
 ## 2026-11-13 (Overlay 0.6.35: discovery member rule and back-off)
 

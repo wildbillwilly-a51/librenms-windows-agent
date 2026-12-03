@@ -25,15 +25,21 @@ namespace LibreNMS.WindowsAgent.Service.Collectors
                     process.OutputDataReceived += (sender, args) => { if (args.Data != null) output.AppendLine(args.Data); };
                     process.ErrorDataReceived += (sender, args) => { if (args.Data != null) error.AppendLine(args.Data); };
 
-                    var deadline = DateTimeOffset.UtcNow.Add(timeout);
+                    // Monotonic clock: a wall-clock change cannot extend or cut short the deadline.
+                    var elapsed = Stopwatch.StartNew();
                     process.Start();
                     process.BeginOutputReadLine();
                     process.BeginErrorReadLine();
 
                     while (!process.WaitForExit(250))
                     {
-                        cancellationToken.ThrowIfCancellationRequested();
-                        if (DateTimeOffset.UtcNow > deadline)
+                        if (cancellationToken.IsCancellationRequested)
+                        {
+                            // Disposing a Process does not end it; kill before giving up on it.
+                            TryKill(process);
+                            cancellationToken.ThrowIfCancellationRequested();
+                        }
+                        if (elapsed.Elapsed > timeout)
                         {
                             TryKill(process);
                             return CommandResult.Unsupported("timeout");

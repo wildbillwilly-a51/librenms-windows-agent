@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$Version = '0.6.17',
+    [string]$Version = '0.6.19',
     [string]$RepoOwner = 'wildbillwilly-a51',
     [string]$RepoName = 'librenms-windows-agent',
     [string]$RepoBranch = 'main',
@@ -8,6 +8,7 @@ param(
     [string]$WorkDir = "$env:TEMP\librenms-windows-agent",
     [string]$ListenAddress = '0.0.0.0',
     [int]$ListenPort = 6556,
+    [string]$AllowedClients = '',
     [ValidateSet(0, 1)]
     [int]$AddFirewallRule = 1,
     [ValidateSet(0, 1)]
@@ -24,6 +25,55 @@ param(
 $ErrorActionPreference = 'Stop'
 $serviceName = 'LibreNMSWindowsAgent'
 $minimumDotNetRelease = 394802
+$script:EffectiveAllowedClients = @()
+
+function ConvertTo-AllowedClientList {
+    param([string]$Value)
+
+    # Returns $null when -AllowedClients was not given (keep the existing list),
+    # an empty array for '*' (allow any client), or the validated entries.
+    if ([string]::IsNullOrWhiteSpace($Value)) {
+        return $null
+    }
+    $entries = @($Value -split '[,;\s]+' | Where-Object { $_ })
+    if ($entries.Count -eq 1 -and $entries[0] -eq '*') {
+        return ,@()
+    }
+    $valid = @()
+    foreach ($entry in $entries) {
+        if ($entry -eq '*') {
+            throw "AllowedClients '*' must be used on its own."
+        }
+        $address = $entry
+        $prefix = $null
+        if ($entry.Contains('/')) {
+            $parts = $entry.Split('/')
+            if ($parts.Count -ne 2) {
+                throw "AllowedClients entry '$entry' is not an IP address or CIDR range."
+            }
+            $address = $parts[0]
+            $prefix = $parts[1]
+        }
+        $parsed = $null
+        # IPAddress.TryParse accepts shorthand such as "10.1"; require full dotted IPv4.
+        $looksValid = if ($address.Contains(':')) { $address -match '^[0-9a-fA-F:.]+$' } else { $address -match '^\d{1,3}(\.\d{1,3}){3}$' }
+        if (-not $looksValid -or -not [Net.IPAddress]::TryParse($address, [ref]$parsed)) {
+            throw "AllowedClients entry '$entry' is not an IP address or CIDR range."
+        }
+        if ($null -ne $prefix) {
+            $maximum = if ($parsed.AddressFamily -eq [Net.Sockets.AddressFamily]::InterNetworkV6) { 128 } else { 32 }
+            $length = 0
+            if (-not [int]::TryParse($prefix, [ref]$length) -or $length -lt 0 -or $length -gt $maximum) {
+                throw "AllowedClients entry '$entry' has an invalid prefix length."
+            }
+        }
+        $valid += $entry
+    }
+    return ,$valid
+}
+
+# Validate before anything is downloaded or changed.
+$requestedAllowedClients = ConvertTo-AllowedClientList -Value $AllowedClients
 
 function Assert-Administrator {
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -223,7 +273,18 @@ function Set-AgentConfiguration {
 
     $config.listener.address = $ListenAddress
     $config.listener.port = $ListenPort
-    $config.listener.allowedClients = @()
+    # Keep the allowlist from the preserved or supplied configuration unless
+    # -AllowedClients was given; an empty list means any client may connect.
+    if ($null -ne $requestedAllowedClients) {
+        $allowed = @($requestedAllowedClients)
+    } else {
+        $allowed = @($config.listener.allowedClients | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) } | ForEach-Object { ([string]$_).Trim() })
+        if ($allowed -contains '*') {
+            $allowed = @()
+        }
+    }
+    $config.listener | Add-Member -NotePropertyName allowedClients -NotePropertyValue $allowed -Force
+    $script:EffectiveAllowedClients = $allowed
     $config.logging | Add-Member -NotePropertyName path -NotePropertyValue (Join-Path $env:ProgramData 'LibreNMS\Windows Agent\agent.log') -Force
 
     if (-not $config.collectors.factoryTalk) {
@@ -261,6 +322,15 @@ function Set-AgentConfiguration {
     }
 }
 
+function Get-AgentFirewallRuleNames {
+    param([string[]]$Names)
+
+    # COM is available on supported Windows/PowerShell versions and avoids
+    # interpreting localized netsh output or treating every exit 1 as "not found".
+    $policy = New-Object -ComObject HNetCfg.FwPolicy2
+    @($policy.Rules | Where-Object { $Names -contains $_.Name } | ForEach-Object { $_.Name })
+}
+
 function Set-AgentFirewall {
     param([string]$AgentExe)
 
@@ -268,18 +338,45 @@ function Set-AgentFirewall {
         @{ Name = 'LibreNMS Windows Agent TCP 6556 (Domain)'; Profile = 'domain' },
         @{ Name = 'LibreNMS Windows Agent TCP 6556 (Private)'; Profile = 'private' }
     )
+    # Agents up to 0.6.13 created an unscoped rule under this name and later upgrades
+    # never removed it; delete it too so the scoped rules are the only ones left.
+    $legacyRuleName = 'LibreNMS Windows Agent TCP 6556'
+    $managedNames = @($rules | ForEach-Object { $_.Name }) + $legacyRuleName
+    try {
+        # Refuse before deleting working rules if the verification API is unavailable.
+        Get-AgentFirewallRuleNames -Names $managedNames | Out-Null
+    } catch {
+        Write-Warning "Could not inspect the previous firewall rules; existing rules were left in place: $($_.Exception.Message)"
+        return $false
+    }
     $successful = $true
-    foreach ($rule in $rules) {
-        & netsh.exe advfirewall firewall delete rule "name=$($rule.Name)" | Out-Null
+    foreach ($ruleName in $managedNames) {
+        & netsh.exe advfirewall firewall delete rule "name=$ruleName" | Out-Null
         if ($LASTEXITCODE -notin @(0, 1)) {
-            Write-Warning "Could not remove firewall rule $($rule.Name); exit code $LASTEXITCODE."
+            Write-Warning "Could not remove firewall rule $ruleName; exit code $LASTEXITCODE."
             $successful = $false
         }
     }
 
+    try {
+        $remaining = @(Get-AgentFirewallRuleNames -Names $managedNames)
+        if ($remaining.Count -gt 0) {
+            Write-Warning "Firewall hardening incomplete: these old rules remain: $($remaining -join ', '). Remove them before trusting the new scope."
+            $successful = $false
+        }
+    } catch {
+        Write-Warning "Could not verify removal of the previous firewall rules: $($_.Exception.Message)"
+        $successful = $false
+    }
+
+    # Always attempt the scoped replacements after deletion, even if verification
+    # failed. Report failure without needlessly leaving a running agent unreachable.
     if ($AddFirewallRule -eq 1) {
+        # Scope the rule to the same clients the agent accepts, so the firewall and
+        # the agent agree and neither has to be maintained separately.
+        $remoteIp = if (@($script:EffectiveAllowedClients).Count -gt 0) { (@($script:EffectiveAllowedClients) -join ',') } else { 'any' }
         foreach ($rule in $rules) {
-            & netsh.exe advfirewall firewall add rule "name=$($rule.Name)" dir=in action=allow protocol=TCP "localport=$ListenPort" "profile=$($rule.Profile)" "program=$AgentExe" enable=yes | Out-Null
+            & netsh.exe advfirewall firewall add rule "name=$($rule.Name)" dir=in action=allow protocol=TCP "localport=$ListenPort" "remoteip=$remoteIp" "profile=$($rule.Profile)" "program=$AgentExe" enable=yes | Out-Null
             if ($LASTEXITCODE -ne 0) {
                 Write-Warning "Could not create firewall rule $($rule.Name); exit code $LASTEXITCODE. The agent remains installed, but firewall policy must allow TCP $ListenPort."
                 $successful = $false
@@ -335,23 +432,44 @@ function Test-AgentProtocol {
         $connectAddress = '::1'
     }
 
-    $client = New-Object Net.Sockets.TcpClient
-    try {
-        $asyncResult = $client.BeginConnect($connectAddress, $Port, $null, $null)
-        if (-not $asyncResult.AsyncWaitHandle.WaitOne(5000)) {
-            throw "Timed out connecting to $connectAddress`:$Port."
+    # The first collection can take a minute on a busy server; until then the agent
+    # answers with a "cache_warming" placeholder. Wait for a complete real snapshot.
+    $deadline = (Get-Date).AddSeconds(120)
+    $lastProblem = ''
+    while ($true) {
+        $client = New-Object Net.Sockets.TcpClient
+        try {
+            $asyncResult = $client.BeginConnect($connectAddress, $Port, $null, $null)
+            if (-not $asyncResult.AsyncWaitHandle.WaitOne(5000)) {
+                throw "Timed out connecting to $connectAddress`:$Port."
+            }
+            $client.EndConnect($asyncResult)
+            $client.ReceiveTimeout = 15000
+            $stream = $client.GetStream()
+            $buffer = New-Object byte[] 65536
+            $memory = New-Object IO.MemoryStream
+            while (($count = $stream.Read($buffer, 0, $buffer.Length)) -gt 0) {
+                $memory.Write($buffer, 0, $count)
+            }
+            $response = [Text.Encoding]::UTF8.GetString($memory.ToArray())
+            if ($response -notmatch '<<<windows_agent>>>') {
+                $lastProblem = "The listener at $connectAddress`:$Port did not return a LibreNMS Windows Agent payload."
+            } elseif ($response -match 'version=cache_warming') {
+                $lastProblem = "The agent at $connectAddress`:$Port had not finished its first collection."
+            } elseif ($response -notmatch '<<<windows_agent_performance>>>') {
+                $lastProblem = "The agent at $connectAddress`:$Port returned an incomplete payload."
+            } else {
+                return
+            }
+        } catch {
+            $lastProblem = $_.Exception.Message
+        } finally {
+            $client.Close()
         }
-        $client.EndConnect($asyncResult)
-        $client.ReceiveTimeout = 15000
-        $stream = $client.GetStream()
-        $buffer = New-Object byte[] 65536
-        $count = $stream.Read($buffer, 0, $buffer.Length)
-        $response = [Text.Encoding]::UTF8.GetString($buffer, 0, $count)
-        if ($response -notmatch '<<<windows_agent>>>') {
-            throw "The listener at $connectAddress`:$Port did not return a LibreNMS Windows Agent payload."
+        if ((Get-Date) -ge $deadline) {
+            throw "Agent readiness check failed after 120 seconds: $lastProblem The agent is installed; review its log under $env:ProgramData\LibreNMS\Windows Agent."
         }
-    } finally {
-        $client.Close()
+        Start-Sleep -Seconds 5
     }
 }
 
@@ -386,6 +504,11 @@ function Assert-AgentInstalled {
     }
     if ([string]$config.listener.address -ne $ListenAddress -or [int]$config.listener.port -ne $ListenPort) {
         throw "Listener configuration mismatch. Expected $ListenAddress`:$ListenPort."
+    }
+    $actualAllowed = (@($config.listener.allowedClients) | Where-Object { $_ }) -join ','
+    $expectedAllowed = (@($script:EffectiveAllowedClients) | Where-Object { $_ }) -join ','
+    if ($actualAllowed -ne $expectedAllowed) {
+        throw "Allowed clients mismatch. Expected '$expectedAllowed' but the installed configuration has '$actualAllowed'."
     }
 
     $service = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
@@ -602,6 +725,9 @@ try {
 
     $expectedExe = Join-Path $env:ProgramFiles 'LibreNMS\Windows Agent\LibreNMS.WindowsAgent.Service.exe'
     $firewallConfigured = Set-AgentFirewall -AgentExe $expectedExe
+    if (-not $firewallConfigured) {
+        throw 'The agent is installed, but firewall hardening did not complete. Review the warnings and existing firewall rules before retrying; the installer has not reported a successful deployment.'
+    }
 
     if ($StartService -eq 1) {
         $service = Get-Service -Name $serviceName -ErrorAction Stop
@@ -625,6 +751,8 @@ try {
     Write-Output "FactoryTalk native counters: $expectedNativeCountersMode"
     Write-Output "Service: $serviceName ($($installed.ServiceStatus))"
     Write-Output "Firewall rules configured: $firewallConfigured"
+    $allowedSummary = if (@($script:EffectiveAllowedClients).Count -gt 0) { @($script:EffectiveAllowedClients) -join ', ' } else { 'any (no -AllowedClients list set)' }
+    Write-Output "Allowed clients: $allowedSummary"
     Write-Output "Windows Installer log: $LogPath"
 } catch {
     if (-not $msiSucceeded) {

@@ -18,8 +18,22 @@ namespace LibreNMS.WindowsAgent.Core
         private readonly IAgentLogger _logger;
         private readonly object _cacheLock = new object();
         private readonly SemaphoreSlim _refreshLock = new SemaphoreSlim(1, 1);
+        private readonly AgentHealth _health;
+        private SemaphoreSlim _clientSlots;
         private string _cachedOutput;
         private TcpListener _listener;
+
+        public const int DefaultMaxConcurrentClients = 16;
+        public static readonly TimeSpan DefaultClientWriteTimeout = TimeSpan.FromSeconds(30);
+
+        /// <summary>Connections beyond this many in flight are closed immediately.</summary>
+        public int MaxConcurrentClients { get; set; } = DefaultMaxConcurrentClients;
+
+        /// <summary>A client that has not taken the whole response within this time is disconnected.</summary>
+        public TimeSpan ClientWriteTimeout { get; set; } = DefaultClientWriteTimeout;
+
+        /// <summary>The TCP port actually bound (useful when the configured port is 0).</summary>
+        public int BoundPort { get; private set; }
 
         public AgentServer(
             AgentConfig config,
@@ -27,7 +41,19 @@ namespace LibreNMS.WindowsAgent.Core
             CollectorRunner collectorRunner,
             CheckmkRenderer renderer,
             IAgentLogger logger)
+            : this(config, contextFactory, collectorRunner, renderer, logger, null)
         {
+        }
+
+        public AgentServer(
+            AgentConfig config,
+            Func<AgentContext> contextFactory,
+            CollectorRunner collectorRunner,
+            CheckmkRenderer renderer,
+            IAgentLogger logger,
+            AgentHealth health)
+        {
+            _health = health;
             _config = config ?? throw new ArgumentNullException(nameof(config));
             _contextFactory = contextFactory ?? throw new ArgumentNullException(nameof(contextFactory));
             _collectorRunner = collectorRunner ?? throw new ArgumentNullException(nameof(collectorRunner));
@@ -39,9 +65,11 @@ namespace LibreNMS.WindowsAgent.Core
         public async Task RunAsync(CancellationToken cancellationToken)
         {
             var endpoint = new IPEndPoint(ParseListenAddress(_config.Listener.Address), _config.Listener.Port);
+            _clientSlots = new SemaphoreSlim(Math.Max(1, MaxConcurrentClients));
             _listener = new TcpListener(endpoint);
             _listener.Start();
-            _logger.Info($"Listening on {endpoint.Address}:{endpoint.Port}.");
+            BoundPort = ((IPEndPoint)_listener.LocalEndpoint).Port;
+            _logger.Info($"Listening on {endpoint.Address}:{BoundPort}.");
 
             using (cancellationToken.Register(StopListener))
             {
@@ -64,7 +92,25 @@ namespace LibreNMS.WindowsAgent.Core
                         break;
                     }
 
-                    _ = Task.Run(() => HandleClientAsync(client, cancellationToken), cancellationToken);
+                    if (!_clientSlots.Wait(0))
+                    {
+                        _logger.Debug("Closed a connection because the concurrent client limit was reached.");
+                        CloseQuietly(client);
+                        continue;
+                    }
+
+                    var accepted = client;
+                    _ = Task.Run(async () =>
+                    {
+                        try
+                        {
+                            await HandleClientAsync(accepted, cancellationToken).ConfigureAwait(false);
+                        }
+                        finally
+                        {
+                            _clientSlots.Release();
+                        }
+                    });
                 }
             }
         }
@@ -89,10 +135,22 @@ namespace LibreNMS.WindowsAgent.Core
                     var output = await GetResponseOutputAsync(cancellationToken).ConfigureAwait(false);
                     var bytes = Encoding.UTF8.GetBytes(output);
 
+                    // Cancellation alone does not reliably interrupt a pending socket write on
+                    // .NET Framework, so the deadline closes the socket instead.
                     using (var stream = client.GetStream())
+                    using (var deadline = new CancellationTokenSource(ClientWriteTimeout))
+                    using (deadline.Token.Register(() => CloseQuietly(client)))
                     {
-                        await stream.WriteAsync(bytes, 0, bytes.Length, cancellationToken).ConfigureAwait(false);
-                        await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
+                        try
+                        {
+                            await stream.WriteAsync(bytes, 0, bytes.Length, cancellationToken).ConfigureAwait(false);
+                            await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
+                        }
+                        catch (Exception) when (deadline.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+                        {
+                            _logger.Warn($"Disconnected {remote.Address} after {ClientWriteTimeout.TotalSeconds:0}s without reading the full response.");
+                            return;
+                        }
                     }
 
                     started.Stop();
@@ -179,6 +237,8 @@ namespace LibreNMS.WindowsAgent.Core
                     _cachedOutput = output;
                 }
 
+                _health?.MarkSnapshotPublished();
+
                 _logger.Info($"Refreshed collector cache in {started.ElapsedMilliseconds}ms with {Encoding.UTF8.GetByteCount(output)} bytes.");
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -220,6 +280,18 @@ namespace LibreNMS.WindowsAgent.Core
         private static string Quote(string value)
         {
             return "\"" + (value ?? string.Empty).Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
+        }
+
+        private static void CloseQuietly(TcpClient client)
+        {
+            try
+            {
+                client?.Close();
+            }
+            catch
+            {
+                // Closing an already-closed client is harmless.
+            }
         }
 
         private void StopListener()

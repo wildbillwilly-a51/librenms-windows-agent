@@ -8,7 +8,7 @@ The Windows agent listens on TCP `6556` and emits Checkmk-style
 those sections and show the `Windows Agent` application.
 
 The current published overlay is `0.6.36` and the current Windows agent is
-`0.6.17`. They are versioned independently. See `CURRENT-STATE.md` for release
+`0.6.19`. They are versioned independently. See `CURRENT-STATE.md` for release
 status.
 
 Overlay `0.6.34` added optional Horizon pool reporters, so each pool's alert
@@ -19,6 +19,12 @@ gateway-named pod members and backs off a site whose Horizon login is rejected.
 Overlay `0.6.36` repairs native LibreNMS 26.11.0 polling and first application registration, preserves 26.5.1, prevents duplicate legacy parsing, and records explicit telemetry validity. Windows agent `0.6.17` is unchanged. See [compatibility, native tests, limits and rollback](docs/librenms-compatibility.md).
 
 On 26.11.0, enable the device's native UnixAgent polling method. Installation adds the Windows Agent module through the native loader; it does not enable new device connection methods across the inventory. Include `windows-agent` when overriding poll modules at the command line.
+
+Agent `0.6.19` publishes the hardening tested in the earlier `0.6.18` canary:
+preserved poller allowlists and matching firewall rules, service recovery and a
+collection watchdog, bounded logs/connections and helper-process cleanup. The
+installer reports incomplete firewall hardening as a failure even when the MSI
+has installed successfully. See [agent hardening and rollout limits](docs/agent-hardening.md).
 
 ## Primary Runbook
 
@@ -263,10 +269,26 @@ iwr -UseBasicParsing https://raw.githubusercontent.com/wildbillwilly-a51/librenm
 & $env:TEMP\install-agent.ps1 -Silent
 ```
 
+Recommended for production servers: limit who can read the agent to your
+LibreNMS pollers. List every poller and the LibreNMS server itself, as IP
+addresses or CIDR ranges:
+
+```powershell
+& $env:TEMP\install-agent.ps1 -Silent -AllowedClients '192.0.2.10,192.0.2.11,192.0.2.0/28'
+```
+
+The list is written to `agent.json` and used to scope the Windows firewall
+rule, so the agent and the firewall always agree. Later upgrades keep the
+saved list automatically; pass `-AllowedClients` again only to change it, or
+`-AllowedClients '*'` to allow any client again. Connections from the host
+itself are always accepted. Without a list the agent answers any client that
+the network lets reach TCP 6556, which exposes host inventory such as
+logged-on user names and service accounts.
+
 Direct MSI link:
 
 ```text
-https://raw.githubusercontent.com/wildbillwilly-a51/librenms-windows-agent/main/artifacts/librenms-windows-agent-0.6.17.msi
+https://raw.githubusercontent.com/wildbillwilly-a51/librenms-windows-agent/main/artifacts/librenms-windows-agent-0.6.19.msi
 ```
 
 The default Windows install is normally enough. It installs the
@@ -285,9 +307,17 @@ Windows Installer log under
 `%TEMP%\librenms-windows-agent\install-agent-<version>-<timestamp>.log`.
 The MSI has no agent PowerShell custom actions. Windows Installer installs the
 default configuration, preserves an existing `agent.json`, starts the service,
-and attempts program-scoped domain/private firewall rules for TCP 6556.
-Firewall policy cannot roll back an otherwise valid installation; the wrapper
-reconciles the rules afterward and reports whether they were configured.
+and configures Windows to restart the service after an unexpected exit.
+Since 0.6.19 the one-command installer, not the MSI, owns the program-scoped
+domain/private firewall rules for TCP 6556, scoped to `-AllowedClients` when a
+list is set. A firewall-policy refusal cannot roll back an otherwise valid
+installation; the wrapper reports whether the rules were configured.
+
+The agent restarts itself if it stops producing data: when no collection
+completes within `listener.watchdogSeconds` (default 900, never less than three
+refresh intervals; `0` disables it), it logs the collector that was running and
+exits, and Windows restarts it a minute later. The agent log is capped at about
+10 MB with one previous file kept as `agent.log.1`.
 
 `0.0.0.0` is the local bind address on the Windows host. It is not the LibreNMS
 server or poller IP.
@@ -447,13 +477,13 @@ curl -fsSL https://raw.githubusercontent.com/wildbillwilly-a51/librenms-windows-
 Interactive install after downloading the MSI:
 
 ```powershell
-msiexec /i librenms-windows-agent-0.6.17.msi /L*V "$env:TEMP\librenms-windows-agent-0.6.17-install.log"
+msiexec /i librenms-windows-agent-0.6.19.msi /L*V "$env:TEMP\librenms-windows-agent-0.6.19-install.log"
 ```
 
 Silent install after downloading the MSI:
 
 ```powershell
-msiexec /i librenms-windows-agent-0.6.17.msi /qn /L*V "$env:TEMP\librenms-windows-agent-0.6.17-install.log"
+msiexec /i librenms-windows-agent-0.6.19.msi /qn /L*V "$env:TEMP\librenms-windows-agent-0.6.19-install.log"
 ```
 
 The direct MSI intentionally uses one reliable default path:
@@ -461,9 +491,10 @@ The direct MSI intentionally uses one reliable default path:
 - listener `0.0.0.0:6556`
 - existing `agent.json` preserved
 - complete FactoryTalk collection enabled, including local Counter Monitor
-- service installed as automatic and started during installation
-- domain/private inbound TCP 6556 firewall rules attempted natively without
-  making firewall-policy refusal fatal to service installation
+- service installed as automatic, started during installation, and restarted
+  by Windows after an unexpected exit
+- no firewall rule: since 0.6.19 a direct MSI install opens no port, so allow
+  TCP 6556 from the pollers yourself or use `install-agent.ps1`
 
 The one-command `install-agent.ps1` wrapper retains its optional listener,
 configuration, service, firewall, and native-counter parameters. It downloads
@@ -475,7 +506,7 @@ registered MSI before the replacement transaction.
 Silent uninstall:
 
 ```powershell
-msiexec /x librenms-windows-agent-0.6.17.msi /qn /L*V "$env:TEMP\librenms-windows-agent-0.6.17-uninstall.log"
+msiexec /x librenms-windows-agent-0.6.19.msi /qn /L*V "$env:TEMP\librenms-windows-agent-0.6.19-uninstall.log"
 ```
 
 ### Collector Expectations
@@ -546,6 +577,23 @@ Use the installed rollback script for a local rollback. Passing an older
 `--version` to the public bootstrap alone is insufficient: `SHA256SUMS` lists
 only the current payloads, so a historical package also needs the matching
 checksum manifest from its release commit through `CHECKSUM_URL`.
+
+### Windows Agent Rollback
+
+The agent only adds monitoring data, so the quickest safe rollback on any host
+is to stop it or uninstall it; the server itself is unaffected:
+
+```powershell
+Stop-Service LibreNMSWindowsAgent; Set-Service LibreNMSWindowsAgent -StartupType Disabled
+```
+
+Windows Installer does not allow a newer agent to be replaced by an older one
+in place. To return to a specific older version, keep that version's MSI and
+`agent.json` before upgrading, uninstall the current MSI, install the older MSI,
+restore the saved `agent.json`, then start the service and confirm it answers.
+The older one-command installer is not suitable for this step: versions before
+0.6.19 clear `allowedClients` and reopen the firewall rule to any client
+(the unpublished 0.6.18 canary installer already preserves that list).
 
 ### Windows Agent Diagnostics
 

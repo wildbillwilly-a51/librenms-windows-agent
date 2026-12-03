@@ -16,7 +16,11 @@ Horizon and RRD identity. The retained isolated environment independently
 reproduced the original failures and validated the repair. PHP 8.3 and Ubuntu
 PHP 8.4 fixtures/lint passed; these do not certify native Ubuntu deployment.
 Known-good claims apply to these tags and tested bytes, not arbitrary future
-LibreNMS versions. Windows agent 0.6.17 is unchanged.
+LibreNMS versions. That overlay release preserved Windows agent 0.6.17.
+The later agent 0.6.19 hardening release reran this native matrix with its
+regenerated actual-producer metadata/warming fixture and the unchanged 0.6.36
+overlay package: 26 and 30 checks passed again. This tests the wire contract;
+it does not substitute for final MSI service-install acceptance.
 
 ## Integration paths
 

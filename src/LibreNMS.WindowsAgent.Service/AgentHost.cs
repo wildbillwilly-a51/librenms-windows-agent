@@ -13,24 +13,31 @@ namespace LibreNMS.WindowsAgent.Service
         private readonly IAgentLogger _logger;
         private readonly CollectorRunner _runner;
         private readonly CheckmkRenderer _renderer;
+        private readonly AgentHealth _health;
 
-        private AgentHost(AgentConfig config, string configPath, IAgentLogger logger)
+        private AgentHost(AgentConfig config, string configPath, IAgentLogger logger, AgentHealth health)
         {
             _config = config;
             _configPath = configPath;
             _logger = logger ?? NullAgentLogger.Instance;
-            _runner = new CollectorRunner(Program.CreateCollectors(), _logger);
+            _health = health;
+            _runner = new CollectorRunner(Program.CreateCollectors(), _logger, _health);
             _renderer = new CheckmkRenderer();
         }
 
         public static AgentHost Create(AgentConfig config, string configPath, IAgentLogger logger)
         {
-            return new AgentHost(config, configPath, logger);
+            return new AgentHost(config, configPath, logger, null);
+        }
+
+        public static AgentHost Create(AgentConfig config, string configPath, IAgentLogger logger, AgentHealth health)
+        {
+            return new AgentHost(config, configPath, logger, health);
         }
 
         public Task RunAsync(CancellationToken cancellationToken)
         {
-            var server = new AgentServer(_config, CreateContext, _runner, _renderer, _logger);
+            var server = new AgentServer(_config, CreateContext, _runner, _renderer, _logger, _health);
             return server.RunAsync(cancellationToken);
         }
 

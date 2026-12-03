@@ -61,7 +61,9 @@ version. The one-command bootstrap verifies a matching versioned configuration,
 prepares it before service startup, and leaves registered upgrades inside the
 MSI rollback boundary. The MSI enforces .NET Framework 4.6.2 or later and does
 not let local firewall-policy refusal roll back an otherwise valid service
-installation. PowerShell remains available for source-tree service installation
+installation. The bootstrap separately verifies removal of old firewall rules;
+an incomplete firewall step fails the overall deployment and leaves the installed
+service/configuration in place for diagnosis. PowerShell remains available for source-tree service installation
 and diagnostics.
 
 ## Initial Sections

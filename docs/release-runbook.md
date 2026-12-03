@@ -29,6 +29,10 @@ Update current-version references in:
 dotnet run --project .\tests\LibreNMS.WindowsAgent.Tests\LibreNMS.WindowsAgent.Tests.csproj -c Release
 bash -n ./install.sh
 powershell.exe -NoProfile -Command "[void][scriptblock]::Create((Get-Content -Raw .\install-agent.ps1))"
+powershell.exe -NoProfile -File .\tests\installer\Test-InstallerHardening.ps1
+powershell.exe -NoProfile -File .\tests\installer\Test-CompiledPayloadSafety.ps1
+dotnet build .\tests\LibreNMS.WindowsAgent.NativeTests -c Release
+.\tests\LibreNMS.WindowsAgent.NativeTests\bin\Release\net462\LibreNMS.WindowsAgent.NativeTests.exe
 ```
 
 When PHP is available:
@@ -75,6 +79,11 @@ or legacy identifiers.
 
 ## 4. Verify Payloads
 
+The native Windows suite uses the real .NET Framework socket writer and shipped
+service child-job implementation without installing a service or elevating. It
+is separate from the .NET 8 portable suite. See `docs/agent-hardening.md` for
+the forced-deadline test boundary and installation-specific acceptance gaps.
+
 ```powershell
 tar -tzf .\artifacts\librenms-windows-agent-overlay-<version>.tar.gz
 Get-FileHash -Algorithm SHA256 .\artifacts\librenms-windows-agent-overlay-<version>.tar.gz
@@ -92,6 +101,11 @@ Every acceptance MSI log must finish with exit status zero and contain no
 `Return value 3` marker.
 
 ## 5. Public-Safety Review
+
+MSI service builds force recompilation with mapped source paths and reject local
+repository/profile paths in the actual staged DLL/EXE. Inspect the extracted
+compiled payload as well as source and compressed archives; a development PDB
+path can survive inside an assembly even when no PDB file is packaged.
 
 Review the complete committed snapshot, including unchanged files. Block the
 release if it contains credentials, private keys, tokens, certificates, private

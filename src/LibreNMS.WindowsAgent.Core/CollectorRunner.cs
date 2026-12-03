@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -11,11 +12,20 @@ namespace LibreNMS.WindowsAgent.Core
     {
         private readonly IReadOnlyList<IAgentCollector> _collectors;
         private readonly IAgentLogger _logger;
+        private readonly AgentHealth _health;
+        private readonly ConcurrentDictionary<string, AbandonedRun> _abandoned =
+            new ConcurrentDictionary<string, AbandonedRun>(StringComparer.OrdinalIgnoreCase);
 
         public CollectorRunner(IEnumerable<IAgentCollector> collectors, IAgentLogger logger)
+            : this(collectors, logger, null)
+        {
+        }
+
+        public CollectorRunner(IEnumerable<IAgentCollector> collectors, IAgentLogger logger, AgentHealth health)
         {
             _collectors = (collectors ?? Enumerable.Empty<IAgentCollector>()).ToArray();
             _logger = logger ?? NullAgentLogger.Instance;
+            _health = health;
         }
 
         public async Task<IReadOnlyList<AgentSection>> CollectAsync(AgentContext context, CancellationToken cancellationToken)
@@ -43,6 +53,11 @@ namespace LibreNMS.WindowsAgent.Core
                 .ToArray();
 
             var results = await Task.WhenAll(collectTasks).ConfigureAwait(false);
+            if (_health != null)
+            {
+                _health.CurrentCollector = string.Empty;
+                ReportStuckCollector();
+            }
 
             foreach (var result in results)
             {
@@ -78,10 +93,36 @@ namespace LibreNMS.WindowsAgent.Core
             CancellationToken cancellationToken)
         {
             var started = Stopwatch.StartNew();
+            var startedTimestamp = Stopwatch.GetTimestamp();
+
+            // A run that timed out earlier may still be working in the background.
+            // Starting another copy would stack them up, so skip until it finishes.
+            if (_abandoned.TryGetValue(collector.Name, out var previous))
+            {
+                if (!previous.Task.IsCompleted)
+                {
+                    return CollectorRunResult.From(
+                        CollectorError(collector.Name, "timeout", "Previous run timed out and is still running; skipped."),
+                        collector.Name,
+                        "timeout",
+                        started.Elapsed);
+                }
+
+                _abandoned.TryRemove(collector.Name, out _);
+            }
+
             try
             {
                 using (var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
                 {
+                    // Most Windows collectors do their work synchronously inside this call,
+                    // so the per-collector timeout below cannot interrupt them. The service
+                    // watchdog is the backstop; recording the name tells it what was stuck.
+                    if (_health != null)
+                    {
+                        _health.CurrentCollector = collector.Name;
+                    }
+
                     var collectTask = collector.CollectAsync(context, timeoutCts.Token);
                     var delayTask = Task.Delay(timeout, cancellationToken);
                     var completed = await Task.WhenAny(collectTask, delayTask).ConfigureAwait(false);
@@ -89,6 +130,9 @@ namespace LibreNMS.WindowsAgent.Core
                     if (completed != collectTask)
                     {
                         timeoutCts.Cancel();
+                        _abandoned[collector.Name] = new AbandonedRun(collectTask, startedTimestamp);
+                        // Observe a later fault so it is not reported as unobserved.
+                        _ = collectTask.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
                         _logger.Warn($"Collector '{collector.Name}' timed out after {timeout.TotalSeconds:0}s.");
                         return CollectorRunResult.From(
                             CollectorError(collector.Name, "timeout", $"Collector timed out after {timeout.TotalSeconds:0}s."),
@@ -289,6 +333,47 @@ namespace LibreNMS.WindowsAgent.Core
 
         [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
         private static extern bool GetProcessIoCounters(IntPtr processHandle, out IoCounters ioCounters);
+
+        private void ReportStuckCollector()
+        {
+            string oldestName = null;
+            AbandonedRun oldest = null;
+            foreach (var pair in _abandoned)
+            {
+                if (pair.Value.Task.IsCompleted)
+                {
+                    continue;
+                }
+
+                if (oldest == null || pair.Value.StartedTimestamp < oldest.StartedTimestamp)
+                {
+                    oldestName = pair.Key;
+                    oldest = pair.Value;
+                }
+            }
+
+            if (oldest == null)
+            {
+                _health.ClearStuckCollector();
+            }
+            else
+            {
+                _health.SetStuckCollector(oldestName, oldest.StartedTimestamp, oldest.Task);
+            }
+        }
+
+        private sealed class AbandonedRun
+        {
+            public AbandonedRun(Task task, long startedTimestamp)
+            {
+                Task = task;
+                StartedTimestamp = startedTimestamp;
+            }
+
+            public Task Task { get; }
+
+            public long StartedTimestamp { get; }
+        }
 
         private sealed class CollectorRunResult
         {

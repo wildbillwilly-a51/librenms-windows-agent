@@ -3,6 +3,7 @@
     "address": "0.0.0.0",
     "port": 6556,
     "cacheRefreshSeconds": 240,
+    "watchdogSeconds": 900,
     "initialCacheWaitSeconds": 2,
     "allowedClients": []
   },

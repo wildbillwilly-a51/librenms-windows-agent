@@ -61,6 +61,11 @@ namespace LibreNMS.WindowsAgent.Service
                 config.Listener.InitialCacheWaitSeconds = 8;
             }
 
+            if (config.Listener.WatchdogSeconds < 0)
+            {
+                config.Listener.WatchdogSeconds = AgentWatchdog.DefaultSeconds;
+            }
+
             config.Listener.AllowedClients = config.Listener.AllowedClients ?? new List<string>();
             config.Collectors.Enabled = config.Collectors.Enabled ?? new List<string>();
             config.Collectors.WatchedServices = config.Collectors.WatchedServices ?? new List<string>();

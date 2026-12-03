@@ -25,21 +25,30 @@ and private exports do not belong here.
 
 ## Current Releases
 
-These are the public installer defaults. Overlay `0.6.36` is an overlay-only
-release and preserves Windows agent `0.6.17` byte-for-byte. Previously published
+These are the public installer defaults. Agent `0.6.19` publishes the hardened
+Windows service while preserving overlay `0.6.36` byte-for-byte. Previously published
 agent and overlay payloads are immutable; the next change ships as a new version.
 
 - Overlay version: `0.6.36`
-- Windows agent version: `0.6.17`
+- Windows agent version: `0.6.19`
 - Overlay: `artifacts/librenms-windows-agent-overlay-0.6.36.tar.gz`
-- Windows MSI: `artifacts/librenms-windows-agent-0.6.17.msi`
-- Versioned agent config: `artifacts/librenms-windows-agent-config-0.6.17-win.json`
+- Windows MSI: `artifacts/librenms-windows-agent-0.6.19.msi`
+- Versioned agent config: `artifacts/librenms-windows-agent-config-0.6.19-win.json`
 - Checksums: `SHA256SUMS`
 - Overlay SHA256: `bb108fcc3380a26389c027c2d7313919c41d10ad5362d4f31de4b266d854b6da`
-- Windows MSI SHA256: `8e588074498671a3772bb8ca5520f0734cba23d430b66eb04458038a411a96c9`
-- Versioned config SHA256: `94fd8b56e0ac2ca15f50dd0ffff1d3f9167032b4717aeecd5b091f336fbe404b`
+- Windows MSI SHA256: `7b42c541e49f272a3eea287fd0d8d60223cd5385b1499e51ea278abe06a20b13`
+- Versioned config SHA256: `204040683e8f51c0899536a67afe8d7def5cc292238b49c62e75f665a8e4db9d`
 - Public overlay installer: `install.sh`
 - Public Windows installer: `install-agent.ps1`
+
+Windows agent `0.6.19` publishes the hardening canaried as `0.6.18`: preserved
+client allowlists, matching installer-owned firewall rules, verified legacy-rule
+removal, watchdog/SCM recovery, bounded logging and client handling, and cleanup
+of service child processes. A new version distinguishes final source/package
+bytes from the earlier canaries. Firewall failure leaves the MSI installed but
+fails the overall bootstrap. Native Windows tests exercise the actual child job
+and .NET Framework socket writer without elevation. See `docs/agent-hardening.md`
+for runtime evidence, failure-path coverage and remaining installation limits.
 
 Windows agent release `0.6.17` makes the SQL Server collector accurate and adds
 credential-free depth. Per-instance TCP ports come from the registry instead of a
@@ -168,7 +177,7 @@ For an intentional release:
 For an agent-only release that preserves the current overlay:
 
 ```powershell
-.\scripts\build-release.ps1 -Version 0.6.17 -AgentOnly -OverlayVersion 0.6.36 -UpdateChecksums
+.\scripts\build-release.ps1 -Version 0.6.19 -AgentOnly -OverlayVersion 0.6.36 -UpdateChecksums
 ```
 
 Before publishing, review the full committed snapshot for secrets, private
@@ -184,10 +193,12 @@ fixtures.
 
 ## Next Recommended Action
 
-Windows agent `0.6.17` and overlay `0.6.36` are the installer defaults. Agent
-`0.6.17` is running on its canary host only; every other Windows host stays on its
-previous agent until an operator runs `install-agent.ps1` there. Roll the agent
-out at the operator's pace. Hosts still on `0.6.16` or older keep working with
+Windows agent `0.6.19` and overlay `0.6.36` are the installer defaults. The earlier
+`0.6.18` remains a pre-release canary version; publication does not upgrade it
+or any other installed host. The final `0.6.19` MSI has not been service-installed
+by this release's local validation. Recheck existing canaries and apply the final
+release through a controlled operator rollout before expanding to other hosts.
+Hosts still on `0.6.16` or older keep working with
 overlay `0.6.32` but report no SQL components, counters or LocalDB separation.
 
 Publishing changes no deployed node: the reapply timer uses its locally staged

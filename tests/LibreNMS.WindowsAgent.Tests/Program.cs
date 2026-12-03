@@ -28,6 +28,18 @@ namespace LibreNMS.WindowsAgent.Tests
                 ("renderer stamps public performance payload bytes", RendererStampsPublicPerformancePayloadBytes),
                 ("local check quoting", LocalCheckQuoting),
                 ("address matcher exact and cidr", AddressMatcherExactAndCidr),
+                ("address matcher always allows loopback", AddressMatcherAlwaysAllowsLoopback),
+                ("address matcher empty list allows any client", AddressMatcherEmptyListAllowsAnyClient),
+                ("watchdog threshold defaults and floor", WatchdogThresholdDefaultsAndFloor),
+                ("watchdog evaluate reports stall and listener loss", WatchdogEvaluateReportsStallAndListenerLoss),
+                ("agent health tracks snapshot age", AgentHealthTracksSnapshotAge),
+                ("collector runner records running collector", CollectorRunnerRecordsRunningCollector),
+                ("collector runner skips a collector still running after timeout", CollectorRunnerSkipsCollectorStillRunningAfterTimeout),
+                ("watchdog restarts for a collector stuck after timeout", WatchdogRestartsForCollectorStuckAfterTimeout),
+                ("file logger rolls at size cap", FileLoggerRollsAtSizeCap),
+                ("file logger never throws", FileLoggerNeverThrows),
+                ("agent server serves snapshot and marks health", AgentServerServesSnapshotAndMarksHealth),
+                ("agent server caps clients and drops stalled readers", AgentServerCapsClientsAndDropsStalledReaders),
                 ("collector runner emits performance timing", CollectorRunnerEmitsPerformanceTiming),
                 ("collector timeout returns local check", CollectorTimeoutReturnsLocalCheck),
                 ("collector runner executes collectors concurrently", CollectorRunnerExecutesCollectorsConcurrently),
@@ -1626,6 +1638,381 @@ namespace LibreNMS.WindowsAgent.Tests
             {
                 await Task.Delay(TimeSpan.FromSeconds(30), cancellationToken);
                 return new[] { new AgentSection(_name, new[] { "done=1" }) };
+            }
+        }
+
+        private static void AddressMatcherAlwaysAllowsLoopback()
+        {
+            var matcher = new AddressMatcher(new[] { "192.0.2.10" });
+            AssertTrue(matcher.IsAllowed(IPAddress.Parse("127.0.0.1")), "IPv4 loopback should always be allowed");
+            AssertTrue(matcher.IsAllowed(IPAddress.IPv6Loopback), "IPv6 loopback should always be allowed");
+            AssertTrue(matcher.IsAllowed(IPAddress.Parse("::ffff:127.0.0.1")), "mapped loopback should always be allowed");
+            AssertTrue(matcher.IsAllowed(IPAddress.Parse("192.0.2.10")), "listed poller should be allowed");
+            AssertFalse(matcher.IsAllowed(IPAddress.Parse("192.0.2.11")), "unlisted host should be rejected");
+            AssertFalse(matcher.IsAllowed(IPAddress.Parse("::ffff:192.0.2.11")), "mapped unlisted host should be rejected");
+        }
+
+        private static void AddressMatcherEmptyListAllowsAnyClient()
+        {
+            var matcher = new AddressMatcher(new string[0]);
+            AssertTrue(matcher.IsAllowed(IPAddress.Parse("198.51.100.20")), "empty allowlist keeps the public open default");
+            var malformed = new AddressMatcher(new[] { "not-an-address" });
+            AssertFalse(malformed.IsAllowed(IPAddress.Parse("198.51.100.20")), "a malformed-only list must not fail open");
+        }
+
+        private static void WatchdogThresholdDefaultsAndFloor()
+        {
+            var listener = new ListenerConfig();
+            AssertEqual(900, (int)AgentWatchdog.EffectiveThreshold(listener).TotalSeconds);
+            listener.WatchdogSeconds = 0;
+            AssertTrue(AgentWatchdog.EffectiveThreshold(listener) == TimeSpan.Zero, "zero disables the watchdog");
+            listener.WatchdogSeconds = 60;
+            listener.CacheRefreshSeconds = 600;
+            AssertEqual(1800, (int)AgentWatchdog.EffectiveThreshold(listener).TotalSeconds);
+            listener.WatchdogSeconds = -5;
+            listener.CacheRefreshSeconds = 240;
+            AssertEqual(900, (int)AgentWatchdog.EffectiveThreshold(listener).TotalSeconds);
+        }
+
+        private static void WatchdogEvaluateReportsStallAndListenerLoss()
+        {
+            var limit = TimeSpan.FromSeconds(900);
+            AssertTrue(AgentWatchdog.Evaluate(TimeSpan.FromSeconds(899), limit, false, "event_logs") == null, "healthy agent should not restart");
+            var stalled = AgentWatchdog.Evaluate(TimeSpan.FromSeconds(901), limit, false, "event_logs");
+            AssertTrue(stalled != null, "stalled snapshot should restart");
+            AssertContains(stalled, "collector running: event_logs");
+            AssertContains(AgentWatchdog.Evaluate(TimeSpan.FromSeconds(5000), limit, false, ""), "collector running: none");
+            AssertContains(AgentWatchdog.Evaluate(TimeSpan.Zero, limit, true, ""), "listener");
+            AssertTrue(AgentWatchdog.Evaluate(TimeSpan.FromDays(3), TimeSpan.Zero, false, "x") == null, "disabled watchdog never fires for a stall");
+        }
+
+        private static void AgentHealthTracksSnapshotAge()
+        {
+            var health = new AgentHealth();
+            Thread.Sleep(50);
+            AssertTrue(health.TimeSinceLastSnapshot >= TimeSpan.FromMilliseconds(40), "age should grow from service start");
+            health.MarkSnapshotPublished();
+            AssertTrue(health.TimeSinceLastSnapshot < TimeSpan.FromMilliseconds(40), "publishing should reset the age");
+        }
+
+        private static void CollectorRunnerRecordsRunningCollector()
+        {
+            var config = new AgentConfig();
+            config.Collectors.Enabled = new List<string> { "probe" };
+            var health = new AgentHealth();
+            var probe = new HealthProbeCollector(health);
+            var runner = new CollectorRunner(new IAgentCollector[] { probe }, NullAgentLogger.Instance, health);
+            runner.CollectAsync(new AgentContext(config, "agent.json", DateTimeOffset.UtcNow, "test-host"), CancellationToken.None).GetAwaiter().GetResult();
+            AssertEqual("probe", probe.SeenName);
+            AssertEqual(string.Empty, health.CurrentCollector);
+        }
+
+        private static void FileLoggerRollsAtSizeCap()
+        {
+            var directory = Path.Combine(Path.GetTempPath(), "lwa-logger-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var path = Path.Combine(directory, "agent.log");
+                var logger = new FileAgentLogger(path, "info", 4096);
+                for (var i = 0; i < 400; i++)
+                {
+                    logger.Info("line " + i + " " + new string('x', 60));
+                }
+
+                AssertTrue(File.Exists(path + ".1"), "log should roll to .1");
+                AssertTrue(new FileInfo(path).Length <= 4096 + 200, "current log should stay near the cap");
+                AssertTrue(new FileInfo(path + ".1").Length <= 4096 + 200, "rolled log should stay near the cap");
+                AssertEqual(2, Directory.GetFiles(directory).Length);
+            }
+            finally
+            {
+                try { Directory.Delete(directory, true); } catch { }
+            }
+        }
+
+        private static void FileLoggerNeverThrows()
+        {
+            var directory = Path.Combine(Path.GetTempPath(), "lwa-logger-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                // The log path is an existing directory, so every append fails.
+                Directory.CreateDirectory(Path.Combine(directory, "agent.log"));
+                var logger = new FileAgentLogger(Path.Combine(directory, "agent.log"), "debug", 4096);
+                logger.Debug("x");
+                logger.Info("x");
+                logger.Warn("x");
+                logger.Error("x", new InvalidOperationException("boom"));
+            }
+            finally
+            {
+                try { Directory.Delete(directory, true); } catch { }
+            }
+        }
+
+        private static AgentServer CreateTestServer(IAgentCollector collector, AgentHealth health)
+        {
+            var config = new AgentConfig();
+            config.Listener.Address = "127.0.0.1";
+            config.Listener.Port = 0;
+            config.Listener.CacheRefreshSeconds = 600;
+            config.Listener.InitialCacheWaitSeconds = 8;
+            config.Collectors.Enabled = new List<string> { collector.Name };
+            var runner = new CollectorRunner(new[] { collector }, NullAgentLogger.Instance, health);
+            return new AgentServer(
+                config,
+                () => new AgentContext(config, "agent.json", DateTimeOffset.UtcNow, "test-host"),
+                runner,
+                new CheckmkRenderer(),
+                NullAgentLogger.Instance,
+                health);
+        }
+
+        private static int WaitForPort(AgentServer server)
+        {
+            var waited = Stopwatch.StartNew();
+            while (server.BoundPort == 0 && waited.Elapsed < TimeSpan.FromSeconds(5))
+            {
+                Thread.Sleep(20);
+            }
+
+            AssertTrue(server.BoundPort != 0, "server should bind a port");
+            return server.BoundPort;
+        }
+
+        private static string ReadAll(int port, TimeSpan timeout)
+        {
+            using (var client = new System.Net.Sockets.TcpClient())
+            {
+                client.ReceiveTimeout = (int)timeout.TotalMilliseconds;
+                client.Connect(IPAddress.Loopback, port);
+                using (var stream = client.GetStream())
+                using (var memory = new MemoryStream())
+                {
+                    try
+                    {
+                        stream.CopyTo(memory);
+                    }
+                    catch (IOException)
+                    {
+                        // A reset after a closed connection still means "no more data".
+                    }
+
+                    return Encoding.UTF8.GetString(memory.ToArray());
+                }
+            }
+        }
+
+        private static void AgentServerServesSnapshotAndMarksHealth()
+        {
+            var health = new AgentHealth();
+            using (var cts = new CancellationTokenSource())
+            {
+                var server = CreateTestServer(new FastCollector(), health);
+                var serverTask = server.RunAsync(cts.Token);
+                try
+                {
+                    var port = WaitForPort(server);
+                    var output = ReadAll(port, TimeSpan.FromSeconds(15));
+                    AssertContains(output, "<<<fast>>>");
+                    AssertTrue(health.TimeSinceLastSnapshot < TimeSpan.FromSeconds(10), "snapshot should mark health");
+                }
+                finally
+                {
+                    cts.Cancel();
+                    try { serverTask.Wait(TimeSpan.FromSeconds(5)); } catch { }
+                }
+            }
+        }
+
+        private static void AgentServerCapsClientsAndDropsStalledReaders()
+        {
+            // Part 1: connection cap. Before the first snapshot a client waits for the
+            // cache (InitialCacheWaitSeconds), which holds its slot deterministically.
+            var health = new AgentHealth();
+            using (var cts = new CancellationTokenSource())
+            {
+                var server = CreateTestServer(new SlowCollector(), health);
+                server.MaxConcurrentClients = 1;
+                var serverTask = server.RunAsync(cts.Token);
+                try
+                {
+                    var port = WaitForPort(server);
+                    using (var holder = new System.Net.Sockets.TcpClient())
+                    {
+                        holder.Connect(IPAddress.Loopback, port);
+                        Thread.Sleep(300);
+
+                        var rejected = Stopwatch.StartNew();
+                        var refused = ReadAll(port, TimeSpan.FromSeconds(10));
+                        AssertTrue(refused.Length == 0, "client over the limit should get no data");
+                        AssertTrue(rejected.Elapsed < TimeSpan.FromSeconds(2), "client over the limit should be closed immediately");
+                    }
+
+                    // Once the holder's request completes the slot is free again.
+                    Thread.Sleep(TimeSpan.FromSeconds(9));
+                    AssertContains(ReadAll(port, TimeSpan.FromSeconds(15)), "<<<windows_agent");
+                }
+                finally
+                {
+                    cts.Cancel();
+                    try { serverTask.Wait(TimeSpan.FromSeconds(5)); } catch { }
+                }
+            }
+
+            // Part 2: a client that never reads must not keep others out. (On Windows the
+            // kernel buffers even a 32 MB response for a non-reading loopback client, so
+            // the write completes and the slot frees; the write deadline is a backstop
+            // for writes that genuinely block and is not exercised here.)
+            health = new AgentHealth();
+            using (var cts = new CancellationTokenSource())
+            {
+                var server = CreateTestServer(new LargeCollector(), health);
+                server.MaxConcurrentClients = 1;
+                server.ClientWriteTimeout = TimeSpan.FromSeconds(2);
+                var serverTask = server.RunAsync(cts.Token);
+                try
+                {
+                    var port = WaitForPort(server);
+                    AssertContains(ReadAll(port, TimeSpan.FromSeconds(30)), "<<<large>>>");
+
+                    using (var stalled = new System.Net.Sockets.TcpClient())
+                    {
+                        stalled.ReceiveBufferSize = 4096;
+                        stalled.Connect(IPAddress.Loopback, port);
+                        Thread.Sleep(3000);
+                        AssertContains(ReadAll(port, TimeSpan.FromSeconds(30)), "<<<large>>>");
+                    }
+                }
+                finally
+                {
+                    cts.Cancel();
+                    try { serverTask.Wait(TimeSpan.FromSeconds(5)); } catch { }
+                }
+            }
+        }
+
+        private sealed class HealthProbeCollector : IAgentCollector
+        {
+            private readonly AgentHealth _health;
+
+            public HealthProbeCollector(AgentHealth health)
+            {
+                _health = health;
+            }
+
+            public string Name => "probe";
+
+            public string SeenName { get; private set; }
+
+            public Task<IReadOnlyList<AgentSection>> CollectAsync(AgentContext context, CancellationToken cancellationToken)
+            {
+                SeenName = _health.CurrentCollector;
+                return Task.FromResult((IReadOnlyList<AgentSection>)new[] { new AgentSection("probe", new[] { "done=1" }) });
+            }
+        }
+
+        private sealed class LargeCollector : IAgentCollector
+        {
+            public string Name => "large";
+
+            public Task<IReadOnlyList<AgentSection>> CollectAsync(AgentContext context, CancellationToken cancellationToken)
+            {
+                // Large enough to exceed loopback socket buffering, so a non-reading client blocks the write.
+                var line = new string('x', 1000);
+                var lines = new List<string>();
+                for (var i = 0; i < 32000; i++)
+                {
+                    lines.Add(line);
+                }
+
+                return Task.FromResult((IReadOnlyList<AgentSection>)new[] { new AgentSection("large", lines) });
+            }
+        }
+
+        private static void CollectorRunnerSkipsCollectorStillRunningAfterTimeout()
+        {
+            var config = new AgentConfig();
+            config.Collectors.TimeoutSeconds = 1;
+            config.Collectors.Enabled = new List<string> { "stuck" };
+            var health = new AgentHealth();
+            using (var gate = new ManualResetEventSlim(false))
+            {
+                var collector = new YieldThenBlockCollector(gate);
+                var runner = new CollectorRunner(new IAgentCollector[] { collector }, NullAgentLogger.Instance, health);
+                var context = new AgentContext(config, "agent.json", DateTimeOffset.UtcNow, "test-host");
+                var render = new CheckmkRenderer();
+
+                var first = render.Render(runner.CollectAsync(context, CancellationToken.None).GetAwaiter().GetResult());
+                AssertContains(first, "Collector timed out after 1s.");
+                AssertEqual(1, collector.Started);
+                AssertEqual("stuck", health.StuckCollector);
+                AssertTrue(health.StuckCollectorAge > TimeSpan.Zero, "stuck age should be tracked");
+
+                var skipped = Stopwatch.StartNew();
+                var second = render.Render(runner.CollectAsync(context, CancellationToken.None).GetAwaiter().GetResult());
+                AssertContains(second, "still running; skipped");
+                AssertEqual(1, collector.Started);
+                AssertTrue(skipped.Elapsed < TimeSpan.FromMilliseconds(900), "a skipped collector should not wait for its timeout");
+
+                gate.Set();
+                var waited = Stopwatch.StartNew();
+                while (!collector.Finished && waited.Elapsed < TimeSpan.FromSeconds(5))
+                {
+                    Thread.Sleep(20);
+                }
+
+                Thread.Sleep(50);
+                // Without another collection, the watchdog must already see it as finished.
+                AssertEqual(string.Empty, health.StuckCollector);
+                AssertTrue(health.StuckCollectorAge == TimeSpan.Zero, "a run that finished on its own should stop counting as stuck at once");
+
+                var third = render.Render(runner.CollectAsync(context, CancellationToken.None).GetAwaiter().GetResult());
+                AssertEqual(2, collector.Started);
+                AssertContains(third, "<<<stuck>>>");
+                AssertEqual(string.Empty, health.StuckCollector);
+                AssertTrue(health.StuckCollectorAge == TimeSpan.Zero, "finished collector should clear the stuck state");
+            }
+        }
+
+        private static void WatchdogRestartsForCollectorStuckAfterTimeout()
+        {
+            var limit = TimeSpan.FromSeconds(900);
+            AssertTrue(AgentWatchdog.Evaluate(TimeSpan.FromSeconds(10), limit, false, "", TimeSpan.FromSeconds(899), "sql_server") == null, "a recent timeout should not restart");
+            var reason = AgentWatchdog.Evaluate(TimeSpan.FromSeconds(10), limit, false, "", TimeSpan.FromSeconds(901), "sql_server");
+            AssertTrue(reason != null, "a collector stuck past the limit should restart even while snapshots publish");
+            AssertContains(reason, "sql_server");
+            AssertTrue(AgentWatchdog.Evaluate(TimeSpan.FromSeconds(10), TimeSpan.Zero, false, "", TimeSpan.FromDays(1), "x") == null, "disabled watchdog never fires");
+        }
+
+        private sealed class YieldThenBlockCollector : IAgentCollector
+        {
+            private readonly ManualResetEventSlim _gate;
+            private int _started;
+            private volatile bool _finished;
+
+            public YieldThenBlockCollector(ManualResetEventSlim gate)
+            {
+                _gate = gate;
+            }
+
+            public string Name => "stuck";
+
+            public int Started => Volatile.Read(ref _started);
+
+            public bool Finished => _finished;
+
+            public async Task<IReadOnlyList<AgentSection>> CollectAsync(AgentContext context, CancellationToken cancellationToken)
+            {
+                var run = Interlocked.Increment(ref _started);
+                await Task.Delay(10).ConfigureAwait(false);
+                if (run == 1)
+                {
+                    // Like a synchronous counter read after an await: ignores cancellation.
+                    _gate.Wait();
+                    _finished = true;
+                }
+
+                return new[] { new AgentSection("stuck", new[] { "done=1" }) };
             }
         }
 
