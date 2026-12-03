@@ -2,55 +2,60 @@
 
 ## Objective
 
-Publish the hardened Windows agent and verify the final MSI on the four
-owner-approved existing canaries, preserving the independent overlay release.
+Verify owner-approved existing-installation upgrades to the published hardened
+Windows agent, preserving the independent overlay and existing monitoring data.
 
 ## Current State
 
-Agent 0.6.19 is published and the controlled four-canary upgrade from 0.6.18 is
-complete. Exact installed binary hashes match the published MSI. All four passed
-native installation and monitoring acceptance. Configuration/restrictions,
-service recovery, application/metric identities and SQL/central Horizon data
-were preserved. Later snapshots advanced with changed measurements and zero
-reported collector failures/timeouts. The temporary credential process exited.
+Agent 0.6.19 is published. Controlled upgrade paths from 0.6.11, 0.6.16, 0.6.17
+and 0.6.18 passed exact published binary, configuration, service-stability and
+native LibreNMS storage checks. Application/metric identities and SQL/independent
+central Horizon data were preserved. Later snapshots changed without reported
+collector failures/timeouts. Configured collectors/client access were retained;
+empty allowlists remain open. Protected original packages/configuration remain
+available for rollback.
 
-Overlay 0.6.36 and all immutable artifacts are unchanged. No broader fleet,
-LibreNMS core/overlay or alert changes were made by this rollout. Private
-operational identities, controller scripts and evidence remain outside this
-public repository. Original worktrees and unrelated work are preserved.
+Full fleet acceptance remains incomplete because host-side Windows Installer
+exceptions require separate investigation. Private operational handoff/evidence
+records the remaining scope. Preserve working old installations and reconcile
+their state before another MSI action. This does not establish an agent
+binary/protocol defect or authorize host maintenance beyond the owner's scope.
+
+Overlay 0.6.36 and all immutable artifacts are unchanged. No LibreNMS core/overlay,
+alert handling, global policy change or reboot was performed. Operational
+identities, credentials, scripts and detailed evidence stay outside this public
+repository. Unrelated work and existing worktrees are preserved.
 
 ## Validation Completed
 
 - Release: 106 portable, three native Windows Framework, 14 installer and five
   compiled-payload privacy checks; exact MSI extraction/version/config/tables,
-  clean mapped-path build, committed history/archive and public byte audits.
-- Native tagged LibreNMS integration: 26 checks on 26.5.1 and 30 on 26.11.0,
+  clean mapped-path build and committed public history/archive/byte audits.
+- Tagged native LibreNMS: 26 checks on 26.5.1 and 30 on 26.11.0, package
   install/reapply/rollback; PHP parser39/page39/SQL32/Horizon38/reporter17/
-  telemetry16 and 88 lint checks. Lab resources remain stopped or removed.
-- Final MSI service upgrades: native Windows PowerShell 4.0/5.1, zero MSI exits,
-  exact installed binaries, preserved configuration and firewall restrictions,
-  automatic running services and configured recovery. Unlisted workstation
-  clients received no payload. Every host passed normal LibreNMS storage and
-  later changed-cache observations before completion.
-- Complete previous MSI ProductCode/PackageCode and extracted binary contents
-  matched every installed canary before upgrading. Protected host-local
-  configuration backups and exact previous packages remain for rollback.
-- Claude challenged the design and reviewed source/scripts. Later orchestration
-  corrections and live rollout findings were verified by the lead.
-
-## Relevant Decisions
-
-Keep 0.6.19 distinct from earlier canary bytes; never recut published artifacts.
-Earlier 0.6.18 packages were byte-matched, and their stuck-record metadata means
-the previous pre-fix source attribution was unsupported. Retain operator rollout
-control and scoped restrictions. No automatic downgrade or reboot was performed.
-See docs/agent-hardening.md for rollback and runtime evidence.
+  telemetry16 and 88 lint checks. No lab services started for the live rollout.
+- Native Windows PowerShell 4.0/5.1 upgrades; exact prior MSI/package/binary proof;
+  accepted bootstrap/MSI exits zero; preserved configuration/access; automatic
+  services/recovery; normal polls and later changed measurements; stable process
+  and start times over the watchdog observation window; final task/connection
+  cleanup and credential-process exit checked.
+- Native operational regression cases covered migration/recovery, MSI metadata,
+  reconciliation/deadlines, timestamp equivalence, held-host monitoring, bundle
+  rejection with credential retention, partial acceptance and cleanup. These
+  private operational checks do not imply clean-machine acceptance.
+- Claude challenged design and reviewed code/native preparation findings.
+  Later operational corrections and live acceptance were lead-verified.
 
 ## Remaining Limits
 
-This is bounded canary evidence, not fleet acceptance. Direct 0.6.11 upgrade,
-full clean-machine acceptance, sustained normal-threshold socket backpressure,
-and deliberate fault injection against the final installed service remain
-unexercised. The native target lab used Alpine/PHP 8.4; native Ubuntu/distributed
-integration limits remain in docs/librenms-compatibility.md. No compatibility
-promise covers unknown releases.
+Full clean-machine acceptance, sustained normal-threshold socket backpressure
+and deliberate fault injection on the final installed service remain unexercised.
+Earlier canaries exercised recovery faults. Native target lab coverage used
+Alpine/PHP 8.4; Ubuntu/distributed limits remain in docs/librenms-compatibility.md.
+No compatibility promise covers unknown releases.
+
+## Next Action
+
+Continue the remaining host-side installer investigation under its approved
+private operational scope, then require fresh installation/monitoring acceptance
+before marking that rollout complete.

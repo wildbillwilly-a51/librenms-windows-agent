@@ -193,15 +193,20 @@ fixtures.
 
 ## Next Recommended Action
 
-Windows agent `0.6.19` and overlay `0.6.36` are the installer defaults. A controlled
-rollout upgraded four existing `0.6.18` canaries to the final published `0.6.19`
-MSI. Native PowerShell 4.0/5.1 installation, exact binary identity, preserved
-configuration/firewall scope, service health and fresh LibreNMS storage passed.
+Windows agent `0.6.19` and overlay `0.6.36` are the installer defaults. Controlled
+existing-installation upgrades from `0.6.11`, `0.6.16`, `0.6.17` and `0.6.18` to
+the final published `0.6.19` MSI passed bounded native verification. Native
+PowerShell 4.0/5.1 installation, exact binary identity, preserved configuration/
+firewall scope, service health and fresh LibreNMS storage passed.
 Application/metric identities and SQL/central Horizon data were retained; later
 snapshots advanced without reported collector failures/timeouts. Rollback MSI
 identity and binary contents were verified before installation. See
-`docs/agent-hardening.md` for evidence and remaining limits. This bounded rollout
-is not fleet acceptance; publication still changes no installed host by itself.
+`docs/agent-hardening.md` for evidence and remaining limits. Stable process/start
+times, configured recovery and absence of new service-failure/watchdog errors
+passed the observation window. Existing collector/access choices were retained;
+an empty client allowlist remains open. Full fleet acceptance is incomplete,
+and host-side installer exceptions remain outside this bounded validation.
+Publication still changes no installed host by itself.
 Broader agent rollout and any LibreNMS core/overlay deployment require their own
 operator authorization.
 Hosts still on `0.6.16` or older keep working with

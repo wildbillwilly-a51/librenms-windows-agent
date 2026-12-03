@@ -80,10 +80,28 @@ metric counts, SQL inventory and independent central Horizon data preserved.
 Later snapshots advanced with changed measurements and zero reported collector
 failures/timeouts. Exact previous MSI identities and extracted binary hashes were
 matched before installation; protected host-local configuration backups remain.
-This is bounded canary evidence, not fleet acceptance. A direct upgrade from
-0.6.11, the full elevated clean-machine matrix, sustained socket backpressure,
-and deliberate recovery fault injection on the final installed release remain
-unexercised. No LibreNMS core or overlay deployment was part of this rollout.
+
+Follow-up controlled upgrades from 0.6.11, 0.6.16 and 0.6.17 also passed.
+Original registered MSI family/package identities and extracted binaries matched
+retained published packages before installation. Existing application/metric
+identities, SQL inventory and independent central Horizon data were retained.
+Normal polls and later changed snapshots advanced without reported collector
+failures/timeouts. Stable service process IDs/start times, configured recovery
+and absence of new service-failure/watchdog errors were checked over at least
+the default watchdog observation window. Temporary tasks and connections were
+checked before releasing the credential process.
+
+Configuration preservation keeps configured collector lists and client access.
+It does not enable deliberately omitted collectors or restrict an existing empty
+allowlist. The reviewed migration allows known default additions while retaining
+these choices. Inspect the resulting access scope during an operator rollout.
+
+This existing-installation evidence does not establish full fleet acceptance.
+Host-side Windows Installer failures require separate investigation; retain the
+original package/configuration and avoid automatic retry of an uncertain MSI.
+The full elevated clean-machine matrix, sustained socket backpressure and
+deliberate fault injection on the final installed release remain unexercised.
+No LibreNMS core or overlay deployment was part of this agent rollout.
 
 The actual metadata producer is unchanged except its assembly version. Its
 shared contract fixture is regenerated from source for 0.6.19 and exercised

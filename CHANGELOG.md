@@ -17,6 +17,11 @@
   disables the additive module before removing its files.
 ## Windows agent 0.6.19 - 2026-12-03
 
+- Verify controlled existing upgrades from 0.6.11/0.6.16/0.6.17, with exact
+  previous-package rollback proof, preserved collector/access choices and metric
+  identities, advancing normal polls and observed service stability. Full fleet
+  acceptance remains incomplete; immutable MSI/overlay bytes are unchanged.
+
 - Verify the final published MSI in a controlled four-canary upgrade from 0.6.18,
   including native PowerShell 4.0/5.1, exact binary hashes, preserved restrictions,
   normal LibreNMS storage and advancing measurements. Retain SQL/Horizon data

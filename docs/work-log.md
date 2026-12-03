@@ -1,5 +1,30 @@
 # Work Log
 
+## 2026-12-03 (Legacy upgrade validation)
+
+- Verify successful direct upgrades from 0.6.11, 0.6.16 and 0.6.17 to the exact
+  published 0.6.19 MSI. Accepted bootstrap/MSI runs returned zero. Match original
+  package/family identities and extracted binaries before installation; retain
+  protected original configuration backups and exact rollback packages.
+- Preserve configured collectors/access, application/metric identities and
+  SQL/independent central Horizon data. Allow only reviewed configuration defaults.
+  Check normal LibreNMS polls, later changed measurements, stable service process
+  and start times, configured recovery and no new service-failure/watchdog errors
+  over the observation window. Check temporary tasks/connections before release.
+- Keep host installer exceptions explicitly held, with the original working
+  agent/configuration retained. Do not treat successful paths as full fleet
+  acceptance or automatically replay an uncertain MSI. Empty allowlists remain
+  open; an upgrade does not silently establish a new access policy.
+- Native operational checks covered migration/recovery, MSI metadata,
+  reconciliation/deadlines, equivalent timestamp formatting, explicit held-host
+  monitoring, credential retention after rejected bundles and terminal cleanup.
+  Claude reviewed design/code/native preparation; later operational corrections
+  and live acceptance were verified by the lead. Operational scripts/identities
+  and detailed evidence remain private. This public change is documentation only.
+- Preserve immutable agent/overlay bytes. No core/overlay, alert handling,
+  global policy or reboot was part of this validation. Clean-machine,
+  sustained-backpressure and final deliberate fault-injection limits remain.
+
 ## 2026-12-03 (Final MSI canary rollout)
 
 - Upgrade four existing 0.6.18 canaries to the immutable published 0.6.19 MSI,
