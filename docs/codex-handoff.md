@@ -2,54 +2,55 @@
 
 ## Objective
 
-Finish and publish Windows agent hardening while preserving overlay 0.6.36 and
-all immutable prior releases. Leave installed-host rollout explicit.
+Publish the hardened Windows agent and verify the final MSI on the four
+owner-approved existing canaries, preserving the independent overlay release.
 
 ## Current State
 
-Agent 0.6.19 is the promoted installer default, reconciled from the preserved
-0.6.18 branch onto current main. MSI/config and installer default are aligned;
-overlay 0.6.36 is unchanged. Original worktrees are preserved. Existing canaries
-still run unpublished 0.6.18 bytes built before the final watchdog read fix;
-none has been upgraded to the final 0.6.19 MSI by this task. Private deployment
-identities and evidence remain outside the public source.
+Agent 0.6.19 is published and the controlled four-canary upgrade from 0.6.18 is
+complete. Exact installed binary hashes match the published MSI. All four passed
+native installation and monitoring acceptance. Configuration/restrictions,
+service recovery, application/metric identities and SQL/central Horizon data
+were preserved. Later snapshots advanced with changed measurements and zero
+reported collector failures/timeouts. The temporary credential process exited.
+
+Overlay 0.6.36 and all immutable artifacts are unchanged. No broader fleet,
+LibreNMS core/overlay or alert changes were made by this rollout. Private
+operational identities, controller scripts and evidence remain outside this
+public repository. Original worktrees and unrelated work are preserved.
 
 ## Validation Completed
 
-- 106 portable checks; 3 native Windows Framework job/socket checks; 14 installer
-  assertions; real standard-user PowerShell 5.1 COM lookup, without rule changes.
-- Five compiled-payload privacy checks (including both UTF-16 offsets), actual
-  extracted binary/path/string audits, and a forced clean mapped-path build.
-- Agent-only build and exact MSI administrative extraction, version/config and
-  recovery/MSI table checks. All earlier artifacts and overlay bytes preserved.
-- Real producer metadata/warming fixture regenerated for 0.6.19; native old/new
-  LibreNMS checks26/30, package install/reapply/rollback; PHP parser39/page39/
-  SQL32/Horizon38/reporter17/telemetry16 and 88 source lint checks.
-- Bounded read-only canary checks found fresh, advancing 0.6.18 telemetry. One
-  TCP connection gap recovered with no demonstrated cause; privileged health
-  inspection was incomplete. No endpoint, firewall or alert changes.
+- Release: 106 portable, three native Windows Framework, 14 installer and five
+  compiled-payload privacy checks; exact MSI extraction/version/config/tables,
+  clean mapped-path build, committed history/archive and public byte audits.
+- Native tagged LibreNMS integration: 26 checks on 26.5.1 and 30 on 26.11.0,
+  install/reapply/rollback; PHP parser39/page39/SQL32/Horizon38/reporter17/
+  telemetry16 and 88 lint checks. Lab resources remain stopped or removed.
+- Final MSI service upgrades: native Windows PowerShell 4.0/5.1, zero MSI exits,
+  exact installed binaries, preserved configuration and firewall restrictions,
+  automatic running services and configured recovery. Unlisted workstation
+  clients received no payload. Every host passed normal LibreNMS storage and
+  later changed-cache observations before completion.
+- Complete previous MSI ProductCode/PackageCode and extracted binary contents
+  matched every installed canary before upgrading. Protected host-local
+  configuration backups and exact previous packages remain for rollback.
+- Claude challenged the design and reviewed source/scripts. Later orchestration
+  corrections and live rollout findings were verified by the lead.
 
 ## Relevant Decisions
 
-Use 0.6.19 rather than recut earlier canary identity. Keep optional allowlists
-and preserved settings. Firewall verification is preflighted; after deletion,
-replacement rules are still attempted even if later verification fails. Such
-failures leave the MSI installed but fail the overall bootstrap. The native
-forced-deadline test does not prove sustained backpressure or interruption of
-an already-pending write. See docs/agent-hardening.md for scope and limitations.
+Keep 0.6.19 distinct from earlier canary bytes; never recut published artifacts.
+Earlier 0.6.18 packages were byte-matched, and their stuck-record metadata means
+the previous pre-fix source attribution was unsupported. Retain operator rollout
+control and scoped restrictions. No automatic downgrade or reboot was performed.
+See docs/agent-hardening.md for rollback and runtime evidence.
 
-## Validation Remaining
+## Remaining Limits
 
-Claude accepted the final corrective source and packaging correction; exact MSI
-extraction passed. The lead verified the later UTF-16 guard alignment correction.
-Release f6abc8b passed committed snapshot/history/archive and extracted compiled
-payload/string audits; public installer/MSI/config/overlay bytes were verified.
-Controlled final-MSI service installation,
-full elevated clean-machine acceptance, direct 0.6.11 upgrade, and native Ubuntu/
-distributed integration remain deployment gates. No fleet GO is implied.
-
-## Publication Result
-
-The hardened release is published. Installed-host deployment remains separate:
-obtain working operator access and authorize the bounded final-MSI canary upgrade
-before widening rollout. Publication and the completed checks imply no fleet GO.
+This is bounded canary evidence, not fleet acceptance. Direct 0.6.11 upgrade,
+full clean-machine acceptance, sustained normal-threshold socket backpressure,
+and deliberate fault injection against the final installed service remain
+unexercised. The native target lab used Alpine/PHP 8.4; native Ubuntu/distributed
+integration limits remain in docs/librenms-compatibility.md. No compatibility
+promise covers unknown releases.

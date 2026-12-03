@@ -24,7 +24,9 @@ Agent `0.6.19` publishes the hardening tested in the earlier `0.6.18` canary:
 preserved poller allowlists and matching firewall rules, service recovery and a
 collection watchdog, bounded logs/connections and helper-process cleanup. The
 installer reports incomplete firewall hardening as a failure even when the MSI
-has installed successfully. See [agent hardening and rollout limits](docs/agent-hardening.md).
+has installed successfully. Four existing canaries have since been upgraded to
+the published 0.6.19 MSI, with exact binary identity, preserved restrictions and
+fresh LibreNMS storage verified. See [agent hardening and rollout limits](docs/agent-hardening.md).
 
 ## Primary Runbook
 

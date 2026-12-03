@@ -1,5 +1,30 @@
 # Work Log
 
+## 2026-12-03 (Final MSI canary rollout)
+
+- Upgrade four existing 0.6.18 canaries to the immutable published 0.6.19 MSI,
+  using the public bootstrap and native PowerShell 4.0/5.1. All MSI exits were
+  zero. Verify installed binary hashes, automatic service health and recovery settings,
+  unchanged configuration content and matching scoped firewall rules. Unlisted
+  workstation connections closed without returning payloads.
+- Require each host's normal LibreNMS poll to store the new version before
+  advancing. Preserve application/metric IDs and counts, SQL inventory and
+  independent central Horizon data. Confirm later changed snapshots and zero
+  reported collector failures/timeouts. Retain exact matching old MSI packages
+  and protected host-local configuration backups. Operational identities,
+  scripts and evidence remain outside this public repository.
+- Correct the earlier unsupported attribution that old canaries predated the
+  final watchdog read fix: matching retained packages contain the stuck-record
+  type; an exact source-commit attribution was not established.
+- Claude challenged the rollout design and reviewed scripts. Later orchestration
+  corrections and live acceptance were verified by the lead. Operational details
+  remain in the private deployment evidence.
+- No broader fleet, LibreNMS core/overlay, alert, credential-store or access-policy
+  change was made by this rollout. No reboot or deliberate live recovery fault
+  injection was performed; clean-machine/direct-old-version and sustained socket
+  backpressure limits remain. Public update is documentation only; package and
+  overlay bytes are unchanged. Retained upgrade lab services remain stopped.
+
 ## 2026-12-03 (Windows agent 0.6.19 hardening release)
 
 - Reconciled the preserved 0.6.18 hardening branch with overlay 0.6.36. Use a

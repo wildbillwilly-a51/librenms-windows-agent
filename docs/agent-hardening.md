@@ -69,10 +69,21 @@ Earlier 0.6.18 service canaries covered Server 2012 R2/2019/2022, upgrades from
 crash/watchdog recovery. One upgrade had transient service-start access failures
 before successful installation; their cause remains unconfirmed. The final
 0.6.19 MSI is checked by administrative extraction, version/config validation
-and MSI table assertions. It has not been service-installed by these local
-tests. A direct upgrade from 0.6.11 and the full elevated clean-machine acceptance
-matrix remain unexercised in this release. Controlled canary deployment is the
-next runtime gate before fleet expansion.
+and MSI table assertions. A subsequent controlled rollout upgraded four existing
+0.6.18 canaries through the published bootstrap on native Windows PowerShell
+4.0 and 5.1. All MSI exits were zero, exact installed binary hashes matched the
+published package, and service startup and recovery configuration, saved configuration and scoped
+firewall rules passed verification. Unlisted clients received no payload.
+
+Normal LibreNMS polls stored 0.6.19 with the existing application and metric IDs,
+metric counts, SQL inventory and independent central Horizon data preserved.
+Later snapshots advanced with changed measurements and zero reported collector
+failures/timeouts. Exact previous MSI identities and extracted binary hashes were
+matched before installation; protected host-local configuration backups remain.
+This is bounded canary evidence, not fleet acceptance. A direct upgrade from
+0.6.11, the full elevated clean-machine matrix, sustained socket backpressure,
+and deliberate recovery fault injection on the final installed release remain
+unexercised. No LibreNMS core or overlay deployment was part of this rollout.
 
 The actual metadata producer is unchanged except its assembly version. Its
 shared contract fixture is regenerated from source for 0.6.19 and exercised

@@ -17,6 +17,11 @@
   disables the additive module before removing its files.
 ## Windows agent 0.6.19 - 2026-12-03
 
+- Verify the final published MSI in a controlled four-canary upgrade from 0.6.18,
+  including native PowerShell 4.0/5.1, exact binary hashes, preserved restrictions,
+  normal LibreNMS storage and advancing measurements. Retain SQL/Horizon data
+  and application/metric identities. This does not authorize fleet deployment.
+
 - `install-agent.ps1 -AllowedClients` limits who can read the agent to listed
   pollers (IP addresses or CIDR ranges) and scopes the firewall rule to the same
   list. Upgrades keep the saved list; earlier installers cleared it on every
