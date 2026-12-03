@@ -42,12 +42,14 @@ an already-pending write. See docs/agent-hardening.md for scope and limitations.
 
 Claude accepted the final corrective source and packaging correction; exact MSI
 extraction passed. The lead verified the later UTF-16 guard alignment correction.
-Publication requires the committed snapshot/history/archive safety audit.
+Release f6abc8b passed committed snapshot/history/archive and extracted compiled
+payload/string audits; public installer/MSI/config/overlay bytes were verified.
 Controlled final-MSI service installation,
 full elevated clean-machine acceptance, direct 0.6.11 upgrade, and native Ubuntu/
 distributed integration remain deployment gates. No fleet GO is implied.
 
-## Next Action
+## Publication Result
 
-Complete release audit/publication, then report the exact release and remaining
-canary/rollout boundary without changing installed hosts implicitly.
+The hardened release is published. Installed-host deployment remains separate:
+obtain working operator access and authorize the bounded final-MSI canary upgrade
+before widening rollout. Publication and the completed checks imply no fleet GO.
