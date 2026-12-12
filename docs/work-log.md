@@ -12,7 +12,9 @@
   lists and report complete coverage. Reproduced the failure offline. Use the
   collector's failover and stale-snapshot behavior for failed inventory reads.
   Regression fixtures cover timeout, invalid response shape, first collection,
-  and a valid empty inventory. Live rollout remains a separate step.
+  and a valid empty inventory. The final lead check covers empty HTTP bodies
+  and empty JSON objects, which must enter failover as failed reads.
+  Live rollout remains a separate step.
 
 ## 2026-12-03 (Legacy upgrade validation)
 

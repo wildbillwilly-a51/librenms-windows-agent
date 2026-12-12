@@ -8,6 +8,8 @@ use RuntimeException;
 
 require_once __DIR__ . '/../includes/windows-agent/horizon-pool-reporter.inc.php';
 
+const DESKTOP_POOLS_PATH = 'rest/inventory/v1/desktop-pools';
+
 final class HorizonFailure extends RuntimeException
 {
     public function __construct(public readonly string $reason)
@@ -131,7 +133,14 @@ final class CurlApiSession implements ApiSession
         if ($status < 200 || $status >= 300) {
             throw new HorizonFailure('http_' . $status);
         }
-        if ($response === '') {
+        return self::decodeResponse($path, $response);
+    }
+
+    /** @return array<mixed> */
+    private static function decodeResponse(string $path, string $response): array
+    {
+        $isDesktopPools = ltrim($path, '/') === DESKTOP_POOLS_PATH;
+        if ($response === '' && ! $isDesktopPools) {
             return [];
         }
 
@@ -140,7 +149,9 @@ final class CurlApiSession implements ApiSession
         } catch (\JsonException) {
             throw new HorizonFailure('invalid_json');
         }
-        if (! is_array($decoded)) {
+        // Associative decoding collapses an empty JSON object and list into [].
+        $emptyPoolObject = $isDesktopPools && $decoded === [] && str_starts_with(ltrim($response), '{');
+        if (! is_array($decoded) || $emptyPoolObject) {
             throw new HorizonFailure('invalid_response_shape');
         }
 
@@ -441,7 +452,7 @@ final class PodCollector
         }
 
         try {
-            $poolResponse = $this->required($session, 'rest/inventory/v1/desktop-pools');
+            $poolResponse = $this->required($session, DESKTOP_POOLS_PATH);
             $poolRows = self::rows($poolResponse, requireList: true);
         } catch (HorizonFailure $failure) {
             throw new HorizonFailure('desktop_pools_' . $failure->reason);

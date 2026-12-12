@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use WindowsAgentOverlay\Horizon\ApiSession;
+use WindowsAgentOverlay\Horizon\CurlApiSession;
 use WindowsAgentOverlay\Horizon\HorizonCollectionCoordinator;
 use WindowsAgentOverlay\Horizon\HorizonCoordination;
 use WindowsAgentOverlay\Horizon\HorizonFailure;
@@ -236,6 +237,24 @@ $tests['failover discovery gateway exclusion and scoring'] = static function ():
     expect(($snapshot['horizon_central_meta']['requests_total'] ?? 0) >= 8, 'collector request count missing');
     expect(($snapshot['horizon_central_meta']['pages_total'] ?? 0) >= 2, 'collector page count missing');
     expect(($snapshot['horizon_central_meta']['inventory_complete'] ?? 0) === 1, 'complete inventory was not recorded');
+};
+$tests['desktop pool HTTP response distinguishes a valid empty list'] = static function (): void {
+    $decodeResponse = new ReflectionMethod(CurlApiSession::class, 'decodeResponse');
+    $poolPath = 'rest/inventory/v1/desktop-pools';
+    foreach ([
+        '' => 'invalid_json',
+        "{ \n }" => 'invalid_response_shape',
+    ] as $body => $reason) {
+        try {
+            $decodeResponse->invoke(null, $poolPath, $body);
+            throw new RuntimeException('missing desktop pool list was accepted as empty inventory');
+        } catch (HorizonFailure $failure) {
+            expect($failure->reason === $reason, 'unexpected malformed pool response reason');
+        }
+    }
+    expect($decodeResponse->invoke(null, $poolPath, '[]') === [], 'valid empty inventory was rejected');
+    expect($decodeResponse->invoke(null, $poolPath, '{"items":[]}') === ['items' => []], 'existing pool response envelope changed');
+    expect($decodeResponse->invoke(null, 'rest/logout', '') === [], 'empty logout response changed');
 };
 $tests['desktop pool read failure tries the next verified seed'] = static function (): void {
     $responses = successfulResponses();
