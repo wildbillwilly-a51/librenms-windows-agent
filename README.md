@@ -7,9 +7,14 @@ The Windows agent listens on TCP `6556` and emits Checkmk-style
 `windows_agent_*` sections. The LibreNMS overlay teaches LibreNMS how to parse
 those sections and show the `Windows Agent` application.
 
-The current published overlay is `0.6.36` and the current Windows agent is
+The current published overlay is `0.6.37` and the current Windows agent is
 `0.6.19`. They are versioned independently. See `CURRENT-STATE.md` for release
 status.
+
+Overlay `0.6.37` displays every desktop pool the Horizon collector can read,
+including full clones, manual pools, and published RDS desktops. If a pool
+request fails, the collector tries another Connection Server and keeps the
+last successful snapshot if every candidate fails.
 
 Overlay `0.6.34` added optional Horizon pool reporters, so each pool's alert
 metrics live on one pod server at a time instead of on every member (see the
@@ -467,7 +472,7 @@ curl -fsSL https://raw.githubusercontent.com/wildbillwilly-a51/librenms-windows-
 Install a specific overlay version:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/wildbillwilly-a51/librenms-windows-agent/main/install.sh | sudo bash -s -- --version 0.6.36
+curl -fsSL https://raw.githubusercontent.com/wildbillwilly-a51/librenms-windows-agent/main/install.sh | sudo bash -s -- --version 0.6.37
 ```
 
 Preview without changing the node:

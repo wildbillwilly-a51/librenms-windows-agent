@@ -14,7 +14,11 @@
   Regression fixtures cover timeout, invalid response shape, first collection,
   and a valid empty inventory. The final lead check covers empty HTTP bodies
   and empty JSON objects, which must enter failover as failed reads.
-  Live rollout remains a separate step.
+- Built overlay 0.6.37 with the release builder. All 136 overlay fixture
+  checks, portable agent tests, installer syntax, and packaged PHP lint passed.
+  Verified the payload manifest and preserved the published Windows agent
+  package and configuration. Overlay SHA-256:
+  `4002b4e0b3242db93ae7f3634ae8765492d35ef0c7e7b574c08642a91b383573`.
 
 ## 2026-12-03 (Legacy upgrade validation)
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased overlay
+## Overlay 0.6.37 - 2026-12-12
 
 - Show all desktop pools returned by the Horizon pod API, including manual
   and full-clone pools, published RDS desktops, and new pool types.

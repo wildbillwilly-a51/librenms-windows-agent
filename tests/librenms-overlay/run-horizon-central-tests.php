@@ -1019,7 +1019,7 @@ $tests['discovery back-off state fails closed when unreadable or malformed'] = s
 $tests['capability manifest advertises the stable private integration contract'] = static function (): void {
     $path = dirname(__DIR__, 2) . '/librenms-overlay/tools/capabilities.json';
     $manifest = json_decode((string) file_get_contents($path), true, flags: JSON_THROW_ON_ERROR);
-    expect($manifest['overlay_version'] === '0.6.36', 'overlay capability version mismatch');
+    expect($manifest['overlay_version'] === '0.6.37', 'overlay capability version mismatch');
     expect((int) ($manifest['capabilities']['horizon_discovery_backoff'] ?? 0) === 1, 'discovery back-off capability not advertised');
     expect((int) ($manifest['capabilities']['horizon_machine_state_taxonomy'] ?? 0) === 1, 'machine state taxonomy capability not advertised');
     expect((int) ($manifest['capabilities']['horizon_uniform_tab_summaries'] ?? 0) === 1, 'uniform tab summaries capability not advertised');
