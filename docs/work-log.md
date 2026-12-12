@@ -7,8 +7,12 @@
   unfamiliar pool types. Keep capacity scoring scoped to instant and linked clones.
 - Passed Horizon collector and reporter fixtures, parser and concurrent-save
   fixtures, dashboard rendering, PHP syntax, and diff checks. Fixtures also cover
-  missing status and continued clone-only alert metrics. Release packaging and
-  live rollout were outside this validation.
+  missing status and continued clone-only alert metrics.
+- Work Partners review found that a failed pool request could clear both pool
+  lists and report complete coverage. Reproduced the failure offline. Use the
+  collector's failover and stale-snapshot behavior for failed inventory reads.
+  Regression fixtures cover timeout, invalid response shape, first collection,
+  and a valid empty inventory. Live rollout remains a separate step.
 
 ## 2026-12-03 (Legacy upgrade validation)
 

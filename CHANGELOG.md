@@ -4,6 +4,8 @@
 
 - Show all desktop pools returned by the Horizon pod API, including manual
   and full-clone pools, published RDS desktops, and new pool types.
+- Retry failed desktop pool inventory reads against the next Connection
+  Server and retain the last successful snapshot when all candidates fail.
 
 ## Overlay 0.6.36 - 2026-11-30
 

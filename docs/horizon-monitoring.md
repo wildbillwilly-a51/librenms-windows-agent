@@ -70,7 +70,9 @@ operational UI:
    pools the collector account can read, with their pool type, source, and
    enabled status where Horizon supplies them. The clone capacity view scores
    instant and linked clones. Full-clone, manual, and published RDS desktop
-   pools appear in the inventory.
+   pools appear in the inventory. A failed desktop pool inventory request
+   tries the next Connection Server. If all candidates fail, the dashboard
+   retains the last successful snapshot and marks it stale.
 7. Horizon configuration replication (AD LDS) and Horizon broker-to-Microsoft
    AD access use separate `windows_agent_horizon_*` sections. They never feed
    the Windows `windows_agent_ad_*` collector or its health score.

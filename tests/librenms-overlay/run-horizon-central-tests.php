@@ -237,6 +237,52 @@ $tests['failover discovery gateway exclusion and scoring'] = static function ():
     expect(($snapshot['horizon_central_meta']['pages_total'] ?? 0) >= 2, 'collector page count missing');
     expect(($snapshot['horizon_central_meta']['inventory_complete'] ?? 0) === 1, 'complete inventory was not recorded');
 };
+$tests['desktop pool read failure tries the next verified seed'] = static function (): void {
+    $responses = successfulResponses();
+    $firstSeed = $responses;
+    $firstSeed['rest/inventory/v1/desktop-pools'] = new HorizonFailure('timeout');
+    $collector = new PodCollector(static function (string $host) use ($responses, $firstSeed): ApiSession {
+        return new FakeHorizonSession(str_contains($host, 'vcs1') ? $firstSeed : $responses);
+    });
+    $snapshot = $collector->collect(testConfig(), ['username' => 'reader', 'password' => str_repeat('x', 12)]);
+    expect($snapshot['horizon_central_meta']['source_endpoint'] === 'abc-vcs2.example.test', 'pool failure did not try the next seed');
+    expect($snapshot['horizon_central_meta']['inventory_complete'] === 1, 'the fallback snapshot is not complete');
+    expect(count($snapshot['horizon_additional_desktop_pools']) === 6, 'the fallback seed did not publish its inventory');
+};
+$tests['failed desktop pool inventory retains last good until a valid refresh'] = static function (): void {
+    $config = testConfig();
+    $credential = ['username' => 'reader', 'password' => str_repeat('x', 12)];
+    $responses = successfulResponses();
+    $good = (new PodCollector(static fn (): ApiSession => new FakeHorizonSession($responses)))->collect($config, $credential);
+    $good['horizon_central_meta']['last_success_utc'] = gmdate('c', time() - 60);
+
+    foreach ([
+        'timeout' => new HorizonFailure('timeout'),
+        'invalid_response_shape' => ['unexpected' => true],
+    ] as $reason => $invalidResponse) {
+        $responses['rest/inventory/v1/desktop-pools'] = $invalidResponse;
+        $collector = new PodCollector(static fn (): ApiSession => new FakeHorizonSession($responses));
+        $stale = $collector->collect($config, $credential, $good);
+        expect($stale['horizon_api_summary']['state'] === 'stale', 'failed inventory was presented as fresh');
+        expect($stale['horizon_central_meta']['inventory_complete'] === 0, 'failed inventory was marked complete');
+        expect($stale['horizon_central_meta']['last_success_utc'] === $good['horizon_central_meta']['last_success_utc'], 'failed inventory advanced last success');
+        expect($stale['horizon_pools'] === $good['horizon_pools'], 'failed inventory erased clone pools');
+        expect($stale['horizon_additional_desktop_pools'] === $good['horizon_additional_desktop_pools'], 'failed inventory erased additional pools');
+        expect(str_contains($stale['horizon_central_meta']['reason'], 'desktop_pools_' . $reason), 'failed inventory reason lost its request identity');
+
+        try {
+            $collector->collect($config, $credential);
+            throw new RuntimeException('unavailable inventory was accepted on first collection');
+        } catch (HorizonFailure $failure) {
+            expect(str_contains($failure->reason, 'desktop_pools_' . $reason), 'first-run pool failure was not recorded');
+        }
+    }
+
+    $responses['rest/inventory/v1/desktop-pools'] = [];
+    $fresh = (new PodCollector(static fn (): ApiSession => new FakeHorizonSession($responses)))->collect($config, $credential, $good);
+    expect($fresh['horizon_central_meta']['outcome'] === 'fresh', 'valid empty inventory was treated as a failed request');
+    expect($fresh['horizon_pools'] === [] && $fresh['horizon_additional_desktop_pools'] === [], 'valid inventory did not remove retired pools');
+};
 $tests['identity mismatch retains stale last good'] = static function (): void {
     $credential = ['username' => 'reader', 'password' => str_repeat('x', 12)];
     $good = (new PodCollector(static fn (): ApiSession => new FakeHorizonSession(successfulResponses())))->collect(testConfig(), $credential);

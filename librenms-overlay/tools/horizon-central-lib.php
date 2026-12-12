@@ -440,6 +440,13 @@ final class PodCollector
             throw new HorizonFailure('pod_identity_mismatch');
         }
 
+        try {
+            $poolResponse = $this->required($session, 'rest/inventory/v1/desktop-pools');
+            $poolRows = self::rows($poolResponse, requireList: true);
+        } catch (HorizonFailure $failure) {
+            throw new HorizonFailure('desktop_pools_' . $failure->reason);
+        }
+
         $monitorRows = self::rows($this->optional($session, 'rest/monitor/v3/connection-servers', 'connection_server_monitor', $failures));
         $configRows = self::rows($this->required($session, 'rest/config/v2/connection-servers'));
         [$members, $replications, $memberTotals] = self::connectionServers(
@@ -474,7 +481,6 @@ final class PodCollector
         $pageSize = max(1, min(1000, (int) ($config['page_size'] ?? 500)));
         $maxPages = max(1, min(100, (int) ($config['max_pages'] ?? 20)));
         [$sessionTotals, $protocols, $activeMachineIds, $sessionsTruncated] = $this->sessions($session, $pageSize, $maxPages, $failures);
-        $poolRows = self::rows($this->optional($session, 'rest/inventory/v1/desktop-pools', 'desktop_pools', $failures));
         [$pools, $poolById, $additionalDesktopPools] = self::pools($poolRows);
         [$pools, $machineStates, $machineDetails, $machineIssues, $machineDetailsTruncated, $machineIssuesTruncated, $machinesTruncated] = $this->machines(
             $session,
@@ -1817,14 +1823,18 @@ final class PodCollector
     }
 
     /** @param array<mixed> $value @return list<array<string,mixed>> */
-    public static function rows(array $value): array
+    public static function rows(array $value, bool $requireList = false): array
     {
         foreach (['items', 'data', 'results'] as $key) {
             if (isset($value[$key]) && is_array($value[$key])) $value = $value[$key];
         }
-        if (! array_is_list($value)) return [];
+        $isList = array_is_list($value);
+        $rows = $isList ? array_values(array_filter($value, 'is_array')) : [];
+        if ($requireList && (! $isList || count($rows) !== count($value))) {
+            throw new HorizonFailure('invalid_response_shape');
+        }
 
-        return array_values(array_filter($value, 'is_array'));
+        return $rows;
     }
 
     /** @param list<array<string,mixed>> $members */
