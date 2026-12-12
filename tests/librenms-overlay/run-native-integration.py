@@ -65,7 +65,10 @@ try:
     docker('exec', app, 'sh', '-c', 'mkdir -p /data/rrd /data/logs /tmp/native-tests; chown -R librenms:librenms /data /opt/librenms/storage /opt/librenms/bootstrap/cache')
     docker('exec', '-u', 'librenms', app, 'php', 'artisan', 'migrate', '--force')
     docker('cp', str(args.package.resolve()), app + ':/tmp/package.tar.gz')
-    docker('exec', app, 'sh', '-c', 'mkdir -p /tmp/package; tar xzf /tmp/package.tar.gz -C /tmp/package')
+    # Model a managed updater that stages the release under a root-only directory.
+    docker('exec', app, 'sh', '-c', 'mkdir -m 0700 /tmp/package && tar xzf /tmp/package.tar.gz -C /tmp/package')
+    probe = '/tmp/package/' + package_root + '/payload/windows-agent-overlay/integration-capabilities.php'
+    docker('exec', '-u', 'librenms', app, 'sh', '-c', 'test ! -r "$1"', 'sh', probe)
     docker('exec', app, 'bash', '/tmp/package/' + package_root + '/install-overlay.sh', '--librenms-root', '/opt/librenms')
     # The third device exercises SNMP + UnixAgent alongside the two agent-only devices.
     docker('exec', '-u', 'librenms', app, 'php', 'lnms', 'device:add', '-f', '--v2c', '-c', 'public', '-o', 'windows', fixture)

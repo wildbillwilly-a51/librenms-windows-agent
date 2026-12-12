@@ -1,5 +1,10 @@
 # Changelog
 
+## Overlay 0.6.38 - 2026-12-12
+
+- Run the integration capability probe as the LibreNMS service account when
+  a managed updater stages the package in a root-only directory.
+
 ## Overlay 0.6.37 - 2026-12-12
 
 - Show all desktop pools returned by the Horizon pod API, including manual

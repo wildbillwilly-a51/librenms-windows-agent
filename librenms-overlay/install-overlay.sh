@@ -82,7 +82,8 @@ echo "Installing overlay to $librenms_root"
 
 # Use native capability detection, not a release-number guess. The additive
 # module implements the newer interface and must never be installed on legacy core.
-integration="$(sudo -u librenms php "$payload_dir/windows-agent-overlay/integration-capabilities.php" "$librenms_root")"
+# The install shell opens the staged source before switching to the service user.
+integration="$(sudo -u librenms php -- "$librenms_root" < "$payload_dir/windows-agent-overlay/integration-capabilities.php")"
 
 ensure_backup_dir() {
   if [[ "$dry_run" -eq 0 && "$backups_made" -eq 0 ]]; then

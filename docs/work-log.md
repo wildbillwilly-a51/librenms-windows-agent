@@ -1,5 +1,16 @@
 # Work Log
 
+## 2026-12-12 (Overlay 0.6.38 root-only staging)
+
+- The managed 0.6.37 install stopped before copying payload files because
+  the LibreNMS account could not open the capability probe in root-only
+  staging. The installer now streams the probe to PHP under that account.
+- Passed native install, polling, reapply, and rollback from root-only staging
+  on LibreNMS 26.5.1 and 26.11.0 (26 and 30 checks), all 136 overlay fixture
+  checks, installer syntax, and 88 packaged PHP lints. Reused the portable
+  Windows agent results from the preceding build.
+- Overlay SHA-256 `faebe1bb5a6931b42b584077898302053bdca3989c574bd407ea97500e3ff3d7`.
+
 ## 2026-12-12 (Horizon desktop pool inventory)
 
 - Include every desktop pool returned by the Horizon pod API. Show the reported

@@ -29,13 +29,13 @@ These are the public installer defaults. The overlay and Windows agent have
 independent release versions. Previously published agent and overlay payloads
 are immutable.
 
-- Overlay version: `0.6.37`
+- Overlay version: `0.6.38`
 - Windows agent version: `0.6.19`
-- Overlay: `artifacts/librenms-windows-agent-overlay-0.6.37.tar.gz`
+- Overlay: `artifacts/librenms-windows-agent-overlay-0.6.38.tar.gz`
 - Windows MSI: `artifacts/librenms-windows-agent-0.6.19.msi`
 - Versioned agent config: `artifacts/librenms-windows-agent-config-0.6.19-win.json`
 - Checksums: `SHA256SUMS`
-- Overlay SHA256: `4002b4e0b3242db93ae7f3634ae8765492d35ef0c7e7b574c08642a91b383573`
+- Overlay SHA256: `faebe1bb5a6931b42b584077898302053bdca3989c574bd407ea97500e3ff3d7`
 - Windows MSI SHA256: `7b42c541e49f272a3eea287fd0d8d60223cd5385b1499e51ea278abe06a20b13`
 - Versioned config SHA256: `204040683e8f51c0899536a67afe8d7def5cc292238b49c62e75f665a8e4db9d`
 - Public overlay installer: `install.sh`
@@ -147,6 +147,8 @@ Overlay `0.6.36` introduces a small native compatibility adapter for LibreNMS 26
 Overlay `0.6.37` adds inventory for every desktop pool the Horizon account can
 read. It preserves clone-only capacity scoring and uses the last successful
 snapshot when every Connection Server fails to return a valid desktop pool list.
+Overlay `0.6.38` supports root-only staging for managed installations while
+keeping the integration probe under the LibreNMS service account.
 
 ## Product Contract
 
@@ -181,7 +183,7 @@ For an intentional release:
 For an agent-only release that preserves the current overlay:
 
 ```powershell
-.\scripts\build-release.ps1 -Version 0.6.19 -AgentOnly -OverlayVersion 0.6.37 -UpdateChecksums
+.\scripts\build-release.ps1 -Version 0.6.19 -AgentOnly -OverlayVersion 0.6.38 -UpdateChecksums
 ```
 
 Before publishing, review the full committed snapshot for secrets, private
@@ -197,7 +199,7 @@ fixtures.
 
 ## Next Recommended Action
 
-Windows agent `0.6.19` and overlay `0.6.37` are the installer defaults. Controlled
+Windows agent `0.6.19` and overlay `0.6.38` are the installer defaults. Controlled
 existing-installation upgrades from `0.6.11`, `0.6.16`, `0.6.17` and `0.6.18` to
 the final published `0.6.19` MSI passed bounded native verification. Native
 PowerShell 4.0/5.1 installation, exact binary identity, preserved configuration/
@@ -217,7 +219,7 @@ Hosts still on `0.6.16` or older keep working with
 overlay `0.6.32` but report no SQL components, counters or LocalDB separation.
 
 Publishing changes no deployed node: the reapply timer uses its locally staged
-copy and downloads nothing. Deploy `0.6.37` to the management/web node and every
+copy and downloads nothing. Deploy `0.6.38` to the management/web node and every
 node that polls Windows-agent devices only when the operator authorizes rollout.
 Verify a fresh Horizon snapshot and compare its desktop pool inventory with
 what the configured collector account can read on the pod. Confirm SQL tab
