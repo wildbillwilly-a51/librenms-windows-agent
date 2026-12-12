@@ -1273,6 +1273,14 @@ if ($horizon_surface_available) {
     $horizon_details .= '<button type="button" class="windows-agent-horizon-drawer-backdrop" data-horizon-drawer-backdrop hidden aria-label="Close details"></button>';
 
     if ($horizon_api_available) {
+        $poolSourceLabel = static function (string $source, string $type = '') use ($humanize_horizon_reason): string {
+            return match ($source) {
+                'VIRTUAL_CENTER' => $type === 'AUTOMATED' ? 'Full clone (vCenter)' : 'vCenter',
+                'VIEW_COMPOSER' => 'Linked clone (View Composer)',
+                'RDS' => 'RDS',
+                default => $humanize_horizon_reason($source),
+            };
+        };
         $machinesByPool = [];
         foreach ($horizon_pool_machines as $machine) {
             $poolKey = (string) ($machine['pool_id'] ?? $machine['pool'] ?? '');
@@ -1287,7 +1295,7 @@ if ($horizon_surface_available) {
         $sortedPools = $issue_first($horizon_pools, static function (array $row): int {
             return ['critical' => 50, 'warning' => 40, 'incomplete' => 30, 'info' => 20, 'disabled' => 10, 'ok' => 0][strtolower((string) ($row['health_state'] ?? 'incomplete'))] ?? 30;
         }, 'name');
-        $horizon_details .= '<section class="windows-agent-horizon-section" id="windows-agent-horizon-pool-workspace"><div class="windows-agent-horizon-section-heading"><h4>Pool capacity</h4><span class="windows-agent-horizon-policy"><i class="windows-agent-horizon-dot windows-agent-horizon-dot-info"></i> 1 unavailable = info <i class="windows-agent-horizon-dot windows-agent-horizon-dot-warning"></i> 2+ unavailable, or low spare = warning <i class="windows-agent-horizon-dot windows-agent-horizon-dot-critical"></i> low spare + machines down = critical</span></div>';
+        $horizon_details .= '<section class="windows-agent-horizon-section" id="windows-agent-horizon-pool-workspace"><div class="windows-agent-horizon-section-heading"><h4>Clone pool capacity</h4><span class="windows-agent-horizon-policy"><i class="windows-agent-horizon-dot windows-agent-horizon-dot-info"></i> 1 unavailable = info <i class="windows-agent-horizon-dot windows-agent-horizon-dot-warning"></i> 2+ unavailable, or low spare = warning <i class="windows-agent-horizon-dot windows-agent-horizon-dot-critical"></i> low spare + machines down = critical</span></div>';
         $horizon_details .= '<div class="windows-agent-horizon-pool-head" aria-hidden="true"><span>Pool</span><span>State</span><span>Machines</span><span>In session</span><span>Available</span><span>Unavailable</span><span>Placement headroom</span><span>Demand</span></div>';
         foreach ($sortedPools as $pool) {
             $poolKey = (string) ($pool['id'] ?? $pool['name'] ?? '');
@@ -1303,8 +1311,13 @@ if ($horizon_surface_available) {
             $demand = $headroom <= 0 ? 'High' : ($occupancy >= 75 ? 'Moderate' : 'Low');
             $horizon_details .= '<div class="windows-agent-horizon-pool windows-agent-horizon-pool-' . $esc($state) . '">';
             $stateLabel = $state === 'info' ? 'Capacity available' : ucfirst($state);
+            $poolName = trim((string) ($pool['display_name'] ?? ''));
+            if ($poolName === '') $poolName = (string) ($pool['name'] ?? 'Unknown pool');
+            $source = (string) ($pool['source'] ?? $pool['clone_type'] ?? '');
+            $poolDescription = $humanize_horizon_reason($pool['health_reason'] ?? 'unknown');
+            if ($source !== '') $poolDescription = $poolSourceLabel($source) . ' • ' . $poolDescription;
             $horizon_details .= '<div class="windows-agent-horizon-pool-summary">';
-            $horizon_details .= '<button type="button" class="windows-agent-horizon-pool-toggle" aria-expanded="false" aria-controls="windows-agent-horizon-pool-' . $esc($poolRef) . '" data-pool-toggle="' . $esc($poolRef) . '"><span class="glyphicon glyphicon-chevron-right windows-agent-horizon-pool-chevron" aria-hidden="true"></span><span class="windows-agent-horizon-pool-name"><strong>' . $esc($pool['display_name'] ?? $pool['name'] ?? 'Unknown pool') . '</strong><small>' . $esc($humanize_horizon_reason($pool['health_reason'] ?? 'unknown')) . '</small></span></button>';
+            $horizon_details .= '<button type="button" class="windows-agent-horizon-pool-toggle" aria-expanded="false" aria-controls="windows-agent-horizon-pool-' . $esc($poolRef) . '" data-pool-toggle="' . $esc($poolRef) . '"><span class="glyphicon glyphicon-chevron-right windows-agent-horizon-pool-chevron" aria-hidden="true"></span><span class="windows-agent-horizon-pool-name"><strong>' . $esc($poolName) . '</strong><small>' . $esc($poolDescription) . '</small></span></button>';
             $horizon_details .= '<span class="windows-agent-horizon-pool-state" data-metric-label="State"><strong>' . $esc($stateLabel) . '</strong></span>';
             foreach ([
                 'all' => ['value' => $machines, 'label' => 'all machines', 'metric' => 'Machines'],
@@ -1444,11 +1457,18 @@ if ($horizon_surface_available) {
 
         if ($horizon_additional_desktop_pools !== []) {
             $horizon_details .= '<section class="windows-agent-horizon-section"><div class="windows-agent-horizon-section-heading"><h4>Additional desktop pools</h4></div>';
-            $horizon_details .= '<div class="table-responsive"><table class="table table-condensed windows-agent-horizon-platform-table"><thead><tr><th scope="col">Pool</th><th scope="col">Type</th><th scope="col">Status</th></tr></thead><tbody>';
+            $horizon_details .= '<div class="table-responsive"><table class="table table-condensed windows-agent-horizon-platform-table"><thead><tr><th scope="col">Pool</th><th scope="col">Type</th><th scope="col">Source</th><th scope="col">Status</th></tr></thead><tbody>';
             foreach ($horizon_additional_desktop_pools as $pool) {
-                $poolType = ($pool['type'] ?? '') === 'MANUAL' ? 'Manual' : 'Automated';
-                $poolStatus = (int) ($pool['enabled'] ?? 0) === 1 ? 'Enabled' : 'Disabled';
-                $horizon_details .= '<tr><td>' . $esc($pool['display_name'] ?? $pool['name'] ?? 'Unknown pool') . '</td><td>' . $esc($poolType) . '</td><td>' . $esc($poolStatus) . '</td></tr>';
+                $type = (string) ($pool['type'] ?? '');
+                $poolType = $type === 'RDS' ? 'Published desktop' : $humanize_horizon_reason($type);
+                $sourceLabel = $poolSourceLabel((string) ($pool['source'] ?? ''), $type);
+                $poolStatus = match ($pool['enabled'] ?? null) {
+                    1 => 'Enabled',
+                    0 => 'Disabled',
+                    default => 'Unknown',
+                };
+                $horizon_details .= '<tr><td>' . $esc($pool['display_name'] ?? $pool['name'] ?? 'Unknown pool')
+                    . '</td><td>' . $esc($poolType) . '</td><td>' . $esc($sourceLabel) . '</td><td>' . $esc($poolStatus) . '</td></tr>';
             }
             $horizon_details .= '</tbody></table></div></section>';
         }

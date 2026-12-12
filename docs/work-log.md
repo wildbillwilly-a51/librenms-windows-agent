@@ -2,12 +2,13 @@
 
 ## 2026-12-12 (Horizon desktop pool inventory)
 
-- Show additional automated and manual Horizon desktop pools with their type
-  and enabled status. Keep pool capacity scoring and alerts scoped to instant
-  and linked clones.
+- Include every desktop pool returned by the Horizon pod API. Show the reported
+  pool type, source, and status for manual, full-clone, published RDS, and
+  unfamiliar pool types. Keep capacity scoring scoped to instant and linked clones.
 - Passed Horizon collector and reporter fixtures, parser and concurrent-save
-  fixtures, dashboard rendering, PHP syntax, and diff checks. Release packaging
-  and live rollout were outside this validation.
+  fixtures, dashboard rendering, PHP syntax, and diff checks. Fixtures also cover
+  missing status and continued clone-only alert metrics. Release packaging and
+  live rollout were outside this validation.
 
 ## 2026-12-03 (Legacy upgrade validation)
 

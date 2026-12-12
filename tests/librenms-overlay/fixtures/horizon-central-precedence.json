@@ -127,7 +127,29 @@
         "name": "manual-workstations",
         "display_name": "Manual <Workstations>",
         "type": "MANUAL",
+        "source": "VIRTUAL_CENTER",
         "enabled": 1
+      },
+      {
+        "name": "published-desktops",
+        "display_name": "RDS Desktops",
+        "type": "RDS",
+        "source": "RDS",
+        "enabled": 1
+      },
+      {
+        "name": "full-clone-desktops",
+        "display_name": "Full Clone Desktops",
+        "type": "AUTOMATED",
+        "source": "VIRTUAL_CENTER",
+        "enabled": 0
+      },
+      {
+        "name": "new-type-desktops",
+        "display_name": "New Type Desktops",
+        "type": "FUTURE_TYPE",
+        "source": "FUTURE_SOURCE",
+        "enabled": null
       }
     ],
     "horizon_pool_machines": [
@@ -287,8 +309,13 @@
         "Horizon API collection is stale; last good snapshot retained",
         "Central collector",
         "Instant A",
+        "Instant Clone",
+        "Clone pool capacity",
         "Additional desktop pools",
-        "<td>Manual &lt;Workstations&gt;</td><td>Manual</td><td>Enabled</td>",
+        "<td>Manual &lt;Workstations&gt;</td><td>Manual</td><td>vCenter</td><td>Enabled</td>",
+        "<td>RDS Desktops</td><td>Published desktop</td><td>RDS</td><td>Enabled</td>",
+        "<td>Full Clone Desktops</td><td>Automated</td><td>Full clone (vCenter)</td><td>Disabled</td>",
+        "<td>New Type Desktops</td><td>Future Type</td><td>Future Source</td><td>Unknown</td>",
         "abc-desktop-017",
         "abc-desktop-018",
         "abc-desktop-019",

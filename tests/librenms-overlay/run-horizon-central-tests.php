@@ -150,6 +150,9 @@ function successfulResponses(string $identity = 'ABC Pod'): array
             ['id' => 'manual', 'name' => 'Manual', 'type' => 'MANUAL', 'source' => 'VIRTUAL_CENTER', 'enabled' => true],
             ['id' => 'full-clone', 'name' => 'Full Clone', 'display_name' => 'Full Clone Desktop', 'type' => 'AUTOMATED', 'source' => 'VIRTUAL_CENTER', 'enabled' => false],
             ['id' => 'published', 'name' => 'Published Desktop', 'type' => 'RDS', 'source' => 'RDS', 'enabled' => true],
+            ['id' => 'physical', 'name' => 'Physical Desktop', 'type' => 'MANUAL', 'source' => 'UNMANAGED', 'enabled' => true],
+            ['id' => 'new-type', 'name' => 'New Type Desktop', 'type' => 'FUTURE_TYPE', 'source' => 'FUTURE_SOURCE'],
+            ['id' => 'legacy-desktop', 'enabled' => false],
         ],
         'rest/inventory/v1/machines?page=1&size=100' => $machines,
     ];
@@ -216,9 +219,13 @@ $tests['failover discovery gateway exclusion and scoring'] = static function ():
     expect($snapshot['horizon_pools_summary']['pools_critical'] === 2, 'critical pool total missing');
     expect($snapshot['horizon_pools_summary']['pools_total'] === 2, 'desktop inventory changed capacity rollups');
     expect($snapshot['horizon_additional_desktop_pools'] === [
-        ['name' => 'Manual', 'display_name' => 'Manual', 'type' => 'MANUAL', 'enabled' => 1],
-        ['name' => 'Full Clone', 'display_name' => 'Full Clone Desktop', 'type' => 'AUTOMATED', 'enabled' => 0],
-    ], 'manual and full-clone desktops were not retained as inventory');
+        ['name' => 'Manual', 'display_name' => 'Manual', 'type' => 'MANUAL', 'source' => 'VIRTUAL_CENTER', 'enabled' => 1],
+        ['name' => 'Full Clone', 'display_name' => 'Full Clone Desktop', 'type' => 'AUTOMATED', 'source' => 'VIRTUAL_CENTER', 'enabled' => 0],
+        ['name' => 'Published Desktop', 'display_name' => 'Published Desktop', 'type' => 'RDS', 'source' => 'RDS', 'enabled' => 1],
+        ['name' => 'Physical Desktop', 'display_name' => 'Physical Desktop', 'type' => 'MANUAL', 'source' => 'UNMANAGED', 'enabled' => 1],
+        ['name' => 'New Type Desktop', 'display_name' => 'New Type Desktop', 'type' => 'FUTURE_TYPE', 'source' => 'FUTURE_SOURCE', 'enabled' => null],
+        ['name' => 'legacy-desktop', 'display_name' => 'legacy-desktop', 'type' => '', 'source' => '', 'enabled' => 0],
+    ], 'desktop inventory lost a pool or its reported metadata');
     $poolMetrics = \WindowsAgentOverlay\HorizonProjection::poolMetrics($snapshot);
     expect(count($poolMetrics) === 14, 'inventory-only desktop pools emitted capacity metrics');
     expect(count($snapshot['horizon_pool_machines']) === 12, 'bounded all-machine inventory was not retained');

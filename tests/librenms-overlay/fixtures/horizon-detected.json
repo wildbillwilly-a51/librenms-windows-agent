@@ -140,7 +140,7 @@
         "Horizon Operations",
         "VMwareViewConnectionServer",
         "Conditions requiring attention",
-        "Pool capacity",
+        "Clone pool capacity",
         "low spare + machines down = critical",
         "Sessions and headroom",
         "30d",

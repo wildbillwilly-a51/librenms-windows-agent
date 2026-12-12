@@ -2,8 +2,8 @@
 
 ## Unreleased overlay
 
-- Show manual and automated desktop pools that previously fell outside the
-  Horizon clone capacity view, including full-clone pools.
+- Show all desktop pools returned by the Horizon pod API, including manual
+  and full-clone pools, published RDS desktops, and new pool types.
 
 ## Overlay 0.6.36 - 2026-11-30
 

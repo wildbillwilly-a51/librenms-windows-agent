@@ -1259,16 +1259,18 @@ final class PodCollector
         foreach ($rows as $row) {
             $source = self::status((string) ($row['source'] ?? ''));
             if (! in_array($source, ['INSTANT_CLONE', 'LINKED_CLONE', 'VIEW_COMPOSER'], true)) {
-                $type = self::status((string) ($row['type'] ?? ''));
-                if (in_array($type, ['AUTOMATED', 'MANUAL'], true)) {
-                    $name = self::boundedText((string) ($row['name'] ?? ''), 128, 'Unknown pool');
-                    $additionalDesktopPools[] = [
-                        'name' => $name,
-                        'display_name' => self::boundedText((string) ($row['display_name'] ?? ''), 128, $name),
-                        'type' => $type,
-                        'enabled' => self::boolean($row['enabled'] ?? true, true) ? 1 : 0,
-                    ];
-                }
+                $id = self::boundedText((string) ($row['id'] ?? ''), 128, 'Unknown pool');
+                $name = self::boundedText((string) ($row['name'] ?? ''), 128, $id);
+                $enabled = isset($row['enabled'])
+                    ? filter_var($row['enabled'], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE)
+                    : null;
+                $additionalDesktopPools[] = [
+                    'name' => $name,
+                    'display_name' => self::boundedText((string) ($row['display_name'] ?? ''), 128, $name),
+                    'type' => self::boundedText(self::status((string) ($row['type'] ?? '')), 64, ''),
+                    'source' => self::boundedText($source, 64, ''),
+                    'enabled' => $enabled === null ? null : (int) $enabled,
+                ];
                 continue;
             }
             // The pool's own logoff-after-disconnect policy is the primary "stuck"
