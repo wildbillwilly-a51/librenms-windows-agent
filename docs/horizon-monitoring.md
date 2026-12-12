@@ -66,7 +66,9 @@ operational UI:
    target is unavailable.
 6. Read-only GET requests collect the local pod identity, Connection Server
    monitor/config data, Horizon domain-access data, gateways, sessions,
-   instant/linked-clone pools, and machine inventory.
+   desktop pools, and machine inventory. The Horizon view shows capacity for
+   instant and linked clones. Other automated and manual desktop pools show
+   their names, types, and enabled status.
 7. Horizon configuration replication (AD LDS) and Horizon broker-to-Microsoft
    AD access use separate `windows_agent_horizon_*` sections. They never feed
    the Windows `windows_agent_ad_*` collector or its health score.

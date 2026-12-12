@@ -24,6 +24,13 @@
         "health_state": "warning"
       }
     ],
+    "horizon_additional_desktop_pools": [
+      {
+        "name": "old-desktop",
+        "type": "MANUAL",
+        "enabled": 1
+      }
+    ],
     "extension_sibling": {
       "marker": "preserved"
     }
@@ -49,6 +56,13 @@
         "machines_total": "8",
         "spare_ready": "5",
         "health_state": "ok"
+      }
+    ],
+    "horizon_additional_desktop_pools": [
+      {
+        "name": "new-desktop",
+        "type": "AUTOMATED",
+        "enabled": 0
       }
     ],
     "horizon_health_summary": {
@@ -92,7 +106,8 @@
     "data": {
       "extension_sibling.marker": "preserved",
       "horizon_api_summary.sessions_total": "20",
-      "horizon_pools.0.name": "NEWPOOL"
+      "horizon_pools.0.name": "NEWPOOL",
+      "horizon_additional_desktop_pools.0.name": "new-desktop"
     }
   }
 }

@@ -122,6 +122,14 @@
         "spare_pending": 0
       }
     ],
+    "horizon_additional_desktop_pools": [
+      {
+        "name": "manual-workstations",
+        "display_name": "Manual <Workstations>",
+        "type": "MANUAL",
+        "enabled": 1
+      }
+    ],
     "horizon_pool_machines": [
       {
         "id": "machine-017",
@@ -264,7 +272,8 @@
       "horizon_api_summary.state": "stale",
       "horizon_central_meta.source": "central",
       "horizon_central_meta.source_endpoint": "abc-vcs1.example.test",
-      "horizon_pools.0.display_name": "Instant A"
+      "horizon_pools.0.display_name": "Instant A",
+      "horizon_additional_desktop_pools.0.name": "manual-workstations"
     },
     "datastore_absent": [
       "windows-agent-horizon-api",
@@ -278,6 +287,8 @@
         "Horizon API collection is stale; last good snapshot retained",
         "Central collector",
         "Instant A",
+        "Additional desktop pools",
+        "<td>Manual &lt;Workstations&gt;</td><td>Manual</td><td>Enabled</td>",
         "abc-desktop-017",
         "abc-desktop-018",
         "abc-desktop-019",

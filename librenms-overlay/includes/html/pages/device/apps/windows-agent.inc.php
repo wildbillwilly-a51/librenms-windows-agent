@@ -70,6 +70,7 @@ $horizon_directory_member_status = $data['horizon_directory_member_status'] ?? [
 $horizon_gateways = $data['horizon_gateways'] ?? [];
 $horizon_pools_summary = $data['horizon_pools_summary'] ?? [];
 $horizon_pools = $data['horizon_pools'] ?? [];
+$horizon_additional_desktop_pools = $data['horizon_additional_desktop_pools'] ?? [];
 $horizon_pool_machine_states = $data['horizon_pool_machine_states'] ?? [];
 $horizon_pool_machines = $data['horizon_pool_machines'] ?? [];
 $horizon_pool_machine_issues = $data['horizon_pool_machine_issues'] ?? [];
@@ -1440,6 +1441,17 @@ if ($horizon_surface_available) {
             $horizon_details .= '</div></div>';
         }
         $horizon_details .= '</section>';
+
+        if ($horizon_additional_desktop_pools !== []) {
+            $horizon_details .= '<section class="windows-agent-horizon-section"><div class="windows-agent-horizon-section-heading"><h4>Additional desktop pools</h4></div>';
+            $horizon_details .= '<div class="table-responsive"><table class="table table-condensed windows-agent-horizon-platform-table"><thead><tr><th scope="col">Pool</th><th scope="col">Type</th><th scope="col">Status</th></tr></thead><tbody>';
+            foreach ($horizon_additional_desktop_pools as $pool) {
+                $poolType = ($pool['type'] ?? '') === 'MANUAL' ? 'Manual' : 'Automated';
+                $poolStatus = (int) ($pool['enabled'] ?? 0) === 1 ? 'Enabled' : 'Disabled';
+                $horizon_details .= '<tr><td>' . $esc($pool['display_name'] ?? $pool['name'] ?? 'Unknown pool') . '</td><td>' . $esc($poolType) . '</td><td>' . $esc($poolStatus) . '</td></tr>';
+            }
+            $horizon_details .= '</tbody></table></div></section>';
+        }
 
         $horizon_details .= $render_horizon_range_graph((int) $app_id);
 

@@ -1,5 +1,14 @@
 # Work Log
 
+## 2026-12-12 (Horizon desktop pool inventory)
+
+- Show additional automated and manual Horizon desktop pools with their type
+  and enabled status. Keep pool capacity scoring and alerts scoped to instant
+  and linked clones.
+- Passed Horizon collector and reporter fixtures, parser and concurrent-save
+  fixtures, dashboard rendering, PHP syntax, and diff checks. Release packaging
+  and live rollout were outside this validation.
+
 ## 2026-12-03 (Legacy upgrade validation)
 
 - Verify successful direct upgrades from 0.6.11, 0.6.16 and 0.6.17 to the exact

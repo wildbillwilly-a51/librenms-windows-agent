@@ -475,7 +475,7 @@ final class PodCollector
         $maxPages = max(1, min(100, (int) ($config['max_pages'] ?? 20)));
         [$sessionTotals, $protocols, $activeMachineIds, $sessionsTruncated] = $this->sessions($session, $pageSize, $maxPages, $failures);
         $poolRows = self::rows($this->optional($session, 'rest/inventory/v1/desktop-pools', 'desktop_pools', $failures));
-        [$pools, $poolById] = self::pools($poolRows);
+        [$pools, $poolById, $additionalDesktopPools] = self::pools($poolRows);
         [$pools, $machineStates, $machineDetails, $machineIssues, $machineDetailsTruncated, $machineIssuesTruncated, $machinesTruncated] = $this->machines(
             $session,
             $pools,
@@ -583,6 +583,7 @@ final class PodCollector
             'horizon_gateways' => $gateways['rows'],
             'horizon_pools_summary' => $poolTotals,
             'horizon_pools' => $pools,
+            'horizon_additional_desktop_pools' => $additionalDesktopPools,
             'horizon_pool_machine_states' => $machineStates,
             'horizon_pool_machines' => $machineDetails,
             'horizon_pool_machine_issues' => $machineIssues,
@@ -1249,14 +1250,27 @@ final class PodCollector
         return [$totals, $protocols, $machines, $truncated];
     }
 
-    /** @param list<array<string,mixed>> $rows @return array{0:list<array<string,mixed>>,1:array<string,int>} */
+    /** @param list<array<string,mixed>> $rows @return array{0:list<array<string,mixed>>,1:array<string,int>,2:list<array<string,mixed>>} */
     private static function pools(array $rows): array
     {
         $pools = [];
         $byId = [];
+        $additionalDesktopPools = [];
         foreach ($rows as $row) {
             $source = self::status((string) ($row['source'] ?? ''));
-            if (! in_array($source, ['INSTANT_CLONE', 'LINKED_CLONE', 'VIEW_COMPOSER'], true)) continue;
+            if (! in_array($source, ['INSTANT_CLONE', 'LINKED_CLONE', 'VIEW_COMPOSER'], true)) {
+                $type = self::status((string) ($row['type'] ?? ''));
+                if (in_array($type, ['AUTOMATED', 'MANUAL'], true)) {
+                    $name = self::boundedText((string) ($row['name'] ?? ''), 128, 'Unknown pool');
+                    $additionalDesktopPools[] = [
+                        'name' => $name,
+                        'display_name' => self::boundedText((string) ($row['display_name'] ?? ''), 128, $name),
+                        'type' => $type,
+                        'enabled' => self::boolean($row['enabled'] ?? true, true) ? 1 : 0,
+                    ];
+                }
+                continue;
+            }
             // The pool's own logoff-after-disconnect policy is the primary "stuck"
             // threshold. It rides in the bulk pool payload (settings.session_settings),
             // so no per-pool call. Read defensively; absent means fallback governs.
@@ -1266,7 +1280,7 @@ final class PodCollector
             $pools[] = $pool;
         }
 
-        return [$pools, $byId];
+        return [$pools, $byId, $additionalDesktopPools];
     }
 
     /** @param list<array<string,mixed>> $pools @param array<string,int> $poolById @param array<string,true> $active @param list<string> $failures @return array{0:list<array<string,mixed>>,1:list<array<string,mixed>>,2:list<array<string,mixed>>,3:list<array<string,mixed>>,4:bool,5:bool,6:bool} */

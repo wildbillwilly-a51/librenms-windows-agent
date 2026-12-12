@@ -147,7 +147,9 @@ function successfulResponses(string $identity = 'ABC Pod'): array
         'rest/inventory/v1/desktop-pools' => [
             ['id' => 'pool-a', 'name' => 'Instant A', 'display_name' => 'Instant A', 'source' => 'INSTANT_CLONE', 'enabled' => true],
             ['id' => 'pool-b', 'name' => 'Instant B', 'display_name' => 'Instant B', 'source' => 'INSTANT_CLONE', 'enabled' => true],
-            ['id' => 'manual', 'name' => 'Manual', 'source' => 'MANUAL', 'enabled' => true],
+            ['id' => 'manual', 'name' => 'Manual', 'type' => 'MANUAL', 'source' => 'VIRTUAL_CENTER', 'enabled' => true],
+            ['id' => 'full-clone', 'name' => 'Full Clone', 'display_name' => 'Full Clone Desktop', 'type' => 'AUTOMATED', 'source' => 'VIRTUAL_CENTER', 'enabled' => false],
+            ['id' => 'published', 'name' => 'Published Desktop', 'type' => 'RDS', 'source' => 'RDS', 'enabled' => true],
         ],
         'rest/inventory/v1/machines?page=1&size=100' => $machines,
     ];
@@ -212,6 +214,13 @@ $tests['failover discovery gateway exclusion and scoring'] = static function ():
     expect($snapshot['horizon_pools'][0]['health_state'] === 'critical', 'a pool with one available machine should be critical');
     expect($snapshot['horizon_pools'][1]['health_state'] === 'critical', 'a pool with one available machine should be critical');
     expect($snapshot['horizon_pools_summary']['pools_critical'] === 2, 'critical pool total missing');
+    expect($snapshot['horizon_pools_summary']['pools_total'] === 2, 'desktop inventory changed capacity rollups');
+    expect($snapshot['horizon_additional_desktop_pools'] === [
+        ['name' => 'Manual', 'display_name' => 'Manual', 'type' => 'MANUAL', 'enabled' => 1],
+        ['name' => 'Full Clone', 'display_name' => 'Full Clone Desktop', 'type' => 'AUTOMATED', 'enabled' => 0],
+    ], 'manual and full-clone desktops were not retained as inventory');
+    $poolMetrics = \WindowsAgentOverlay\HorizonProjection::poolMetrics($snapshot);
+    expect(count($poolMetrics) === 14, 'inventory-only desktop pools emitted capacity metrics');
     expect(count($snapshot['horizon_pool_machines']) === 12, 'bounded all-machine inventory was not retained');
     expect($snapshot['horizon_pool_machines'][0]['issue'] === 1, 'issue-first machine ordering changed');
     expect($snapshot['horizon_pool_machine_issues'][0]['name'] === 'abc-desktop-002', 'bounded issue-machine identity was not retained');

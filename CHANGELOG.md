@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased overlay
+
+- Show manual and automated desktop pools that previously fell outside the
+  Horizon clone capacity view, including full-clone pools.
+
 ## Overlay 0.6.36 - 2026-11-30
 
 - Support native LibreNMS 26.11.0 Windows Agent polling and first application
