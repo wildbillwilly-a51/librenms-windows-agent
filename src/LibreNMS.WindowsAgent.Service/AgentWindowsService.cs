@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.ServiceProcess;
 using System.Threading;
 using System.Threading.Tasks;
@@ -11,7 +12,6 @@ namespace LibreNMS.WindowsAgent.Service
         private static readonly TimeSpan WatchdogInterval = TimeSpan.FromSeconds(15);
         private static readonly TimeSpan ForcedExitGrace = TimeSpan.FromSeconds(30);
 
-        private readonly AgentConfig _config;
         private readonly string _configPath;
         private const int StateRunning = 0;
         private const int StateStopping = 1;
@@ -24,9 +24,8 @@ namespace LibreNMS.WindowsAgent.Service
         private FileAgentLogger _logger;
         private AgentHealth _health;
 
-        public AgentWindowsService(AgentConfig config, string configPath)
+        public AgentWindowsService(string configPath)
         {
-            _config = config;
             _configPath = configPath;
             ServiceName = Program.ServiceName;
             CanStop = true;
@@ -35,7 +34,31 @@ namespace LibreNMS.WindowsAgent.Service
 
         protected override void OnStart(string[] args)
         {
-            _logger = new FileAgentLogger(_config.Logging);
+            try
+            {
+                RequestAdditionalTime(60000);
+                StartServer(DateTime.UtcNow);
+            }
+            catch
+            {
+                // ERROR_EXCEPTION_IN_SERVICE. ServiceBase otherwise reports a
+                // normal zero exit for an OnStart exception with this net462 target.
+                ExitCode = 1064;
+                throw;
+            }
+        }
+
+        private void StartServer(DateTime enteredUtc)
+        {
+            var config = ConfigLoader.Load(_configPath);
+            var configLoadedUtc = DateTime.UtcNow;
+            _logger = new FileAgentLogger(config.Logging);
+            DateTime processStartedUtc;
+            using (var process = Process.GetCurrentProcess())
+            {
+                processStartedUtc = process.StartTime.ToUniversalTime();
+            }
+            _logger.Info($"Service startup: process_started_utc={processStartedUtc:o} onstart_entered_utc={enteredUtc:o} config_loaded_utc={configLoadedUtc:o}.");
 
             try
             {
@@ -49,14 +72,15 @@ namespace LibreNMS.WindowsAgent.Service
 
             _health = new AgentHealth();
             _cts = new CancellationTokenSource();
-            var host = AgentHost.Create(_config, _configPath, _logger, _health);
+            var host = AgentHost.Create(config, _configPath, _logger, _health);
             _serverTask = host.RunAsync(_cts.Token);
             if (_serverTask.IsCompleted)
             {
                 _serverTask.GetAwaiter().GetResult();
             }
 
-            var threshold = AgentWatchdog.EffectiveThreshold(_config.Listener);
+            var listenerReadyUtc = DateTime.UtcNow;
+            var threshold = AgentWatchdog.EffectiveThreshold(config.Listener);
             // A dedicated thread, not the thread pool: hung collector work must not be
             // able to starve the component that detects it.
             new Thread(() => WatchdogLoop(threshold)) { IsBackground = true, Name = "AgentWatchdog" }.Start();
@@ -64,6 +88,7 @@ namespace LibreNMS.WindowsAgent.Service
             _logger.Info(threshold > TimeSpan.Zero
                 ? $"Service started. Watchdog restarts the service if no snapshot completes within {(long)threshold.TotalSeconds}s."
                 : "Service started. Watchdog disabled by listener.watchdogSeconds = 0.");
+            _logger.Info($"Service startup complete: process_started_utc={processStartedUtc:o} onstart_entered_utc={enteredUtc:o} config_loaded_utc={configLoadedUtc:o} listener_ready_utc={listenerReadyUtc:o}.");
         }
 
         protected override void OnStop()

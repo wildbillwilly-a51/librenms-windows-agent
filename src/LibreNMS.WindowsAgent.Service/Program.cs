@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.ServiceProcess;
 using System.Threading;
 using LibreNMS.WindowsAgent.Core;
@@ -20,64 +21,74 @@ namespace LibreNMS.WindowsAgent.Service
             {
                 var options = CommandLineOptions.Parse(args);
                 var configPath = options.ConfigPath ?? DefaultConfigPath();
-                var config = ConfigLoader.Load(configPath);
 
-                if (options.StoreHorizonCredential)
+                // Connect to SCM before loading configuration or constructing
+                // collectors. The command-line path stays outside this method
+                // so its types and closure are not initialized for a service.
+                if (!options.RequestsCommandLineAction && !Environment.UserInteractive)
                 {
-                    return StoreHorizonCredential(config);
-                }
-
-                var logger = new FileAgentLogger(config.Logging);
-                var host = AgentHost.Create(config, configPath, logger);
-
-                if (options.ValidateConfig)
-                {
-                    Console.WriteLine("Configuration OK");
-                    Console.WriteLine($"Config: {configPath}");
-                    Console.WriteLine($"Listen: {config.Listener.Address}:{config.Listener.Port}");
-                    Console.WriteLine($"Collectors: {string.Join(", ", config.Collectors.Enabled ?? new List<string>())}");
+                    ServiceBase.Run(new AgentWindowsService(configPath));
                     return 0;
                 }
 
-                if (!string.IsNullOrWhiteSpace(options.SupportBundlePath))
-                {
-                    SupportBundle.Create(options.SupportBundlePath, configPath, config, host);
-                    Console.WriteLine($"Support bundle written to {options.SupportBundlePath}");
-                    return 0;
-                }
-
-                if (options.Once)
-                {
-                    var output = host.CollectOnceAsync(CancellationToken.None).GetAwaiter().GetResult();
-                    Console.Write(output);
-                    return 0;
-                }
-
-                if (options.ConsoleMode || Environment.UserInteractive)
-                {
-                    Console.WriteLine($"{DisplayName} listening on {config.Listener.Address}:{config.Listener.Port}. Press Ctrl+C to stop.");
-                    using (var cts = new CancellationTokenSource())
-                    {
-                        Console.CancelKeyPress += (sender, eventArgs) =>
-                        {
-                            eventArgs.Cancel = true;
-                            cts.Cancel();
-                        };
-
-                        host.RunAsync(cts.Token).GetAwaiter().GetResult();
-                    }
-
-                    return 0;
-                }
-
-                ServiceBase.Run(new AgentWindowsService(config, configPath));
-                return 0;
+                return RunCommandLine(options, configPath);
             }
             catch (Exception ex)
             {
                 Console.Error.WriteLine(ex);
                 return 1;
             }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static int RunCommandLine(CommandLineOptions options, string configPath)
+        {
+            var config = ConfigLoader.Load(configPath);
+
+            if (options.StoreHorizonCredential)
+            {
+                return StoreHorizonCredential(config);
+            }
+
+            var logger = new FileAgentLogger(config.Logging);
+            var host = AgentHost.Create(config, configPath, logger);
+
+            if (options.ValidateConfig)
+            {
+                Console.WriteLine("Configuration OK");
+                Console.WriteLine($"Config: {configPath}");
+                Console.WriteLine($"Listen: {config.Listener.Address}:{config.Listener.Port}");
+                Console.WriteLine($"Collectors: {string.Join(", ", config.Collectors.Enabled ?? new List<string>())}");
+                return 0;
+            }
+
+            if (!string.IsNullOrWhiteSpace(options.SupportBundlePath))
+            {
+                SupportBundle.Create(options.SupportBundlePath, configPath, config, host);
+                Console.WriteLine($"Support bundle written to {options.SupportBundlePath}");
+                return 0;
+            }
+
+            if (options.Once)
+            {
+                var output = host.CollectOnceAsync(CancellationToken.None).GetAwaiter().GetResult();
+                Console.Write(output);
+                return 0;
+            }
+
+            Console.WriteLine($"{DisplayName} listening on {config.Listener.Address}:{config.Listener.Port}. Press Ctrl+C to stop.");
+            using (var cts = new CancellationTokenSource())
+            {
+                Console.CancelKeyPress += (sender, eventArgs) =>
+                {
+                    eventArgs.Cancel = true;
+                    cts.Cancel();
+                };
+
+                host.RunAsync(cts.Token).GetAwaiter().GetResult();
+            }
+
+            return 0;
         }
 
         private static int StoreHorizonCredential(AgentConfig config)
@@ -170,6 +181,8 @@ namespace LibreNMS.WindowsAgent.Service
         public bool ValidateConfig { get; private set; }
         public string SupportBundlePath { get; private set; }
         public bool StoreHorizonCredential { get; private set; }
+        public bool RequestsCommandLineAction => StoreHorizonCredential || ValidateConfig ||
+            !string.IsNullOrWhiteSpace(SupportBundlePath) || Once || ConsoleMode;
 
         public static CommandLineOptions Parse(string[] args)
         {

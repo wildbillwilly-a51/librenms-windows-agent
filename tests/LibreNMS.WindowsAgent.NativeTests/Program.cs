@@ -4,7 +4,11 @@ using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
+using System.Net.NetworkInformation;
 using System.Reflection;
+using System.Collections.Generic;
+using System.Linq;
+using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 using LibreNMS.WindowsAgent.Core;
@@ -38,6 +42,17 @@ namespace LibreNMS.WindowsAgent.NativeTests
                     }
                     return 0;
                 }
+                if (args.Length > 0 && (args[0] == "--package-reliability" || args[0] == "--package-write-probe"))
+                {
+                    if (args.Length != 3) throw new ArgumentException("Supply the MSI-extracted Core and Service SHA256 hashes.");
+                    CheckRuntimeAsset(typeof(AgentServer).Assembly, args[1]);
+                    CheckRuntimeAsset(Assembly.Load("LibreNMS.WindowsAgent.Service"), args[2]);
+                    CheckChildJob();
+                    Console.WriteLine("PASS exact-package child job cleanup");
+                    if (args[0] == "--package-write-probe") CheckExternalWriter();
+                    else CheckBackpressure();
+                    return 0;
+                }
                 CheckChildJob();
                 Console.WriteLine("PASS actual service child job terminates a running child on host exit");
                 CheckSocketWriter(false);
@@ -61,6 +76,220 @@ namespace LibreNMS.WindowsAgent.NativeTests
                 UseShellExecute = false, CreateNoWindow = true,
                 RedirectStandardOutput = true, RedirectStandardError = true
             });
+        }
+
+        private static void CheckRuntimeAsset(Assembly assembly, string expectedHash)
+        {
+            var path = Path.GetFullPath(assembly.Location);
+            var testDirectory = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
+            if (!string.Equals(Path.GetDirectoryName(path), testDirectory, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Runtime assembly loaded outside the staged MSI directory: " + path);
+            string hash;
+            using (var sha = SHA256.Create())
+            using (var file = File.OpenRead(path)) hash = BitConverter.ToString(sha.ComputeHash(file)).Replace("-", "").ToLowerInvariant();
+            if (!string.Equals(hash, expectedHash, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Runtime assembly differs from the pinned package: " + path);
+            Console.WriteLine("LOADED " + path + " SHA256=" + hash);
+        }
+
+        private static void CheckExternalWriter()
+        {
+            var config = new AgentConfig();
+            var log = new CaptureLogger();
+            var server = new AgentServer(config,
+                () => new AgentContext(config, "agent.json", DateTimeOffset.UtcNow, "agent.example.test"),
+                new CollectorRunner(new IAgentCollector[0], log), new CheckmkRenderer(), log);
+            typeof(AgentServer).GetField("_cachedOutput", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(server, new string('x', 16 * 1024 * 1024));
+            var listener = new TcpListener(IPAddress.Any, 6556);
+            listener.Server.SendBufferSize = 0;
+            listener.Start();
+            try
+            {
+                Console.WriteLine("WAITING_FOR_ONE"); Console.Out.Flush();
+                using (var writer = listener.AcceptTcpClientAsync().GetAwaiter().GetResult())
+                {
+                    Console.WriteLine("ACCEPTED default_send_buffer=" + writer.SendBufferSize);
+                    writer.SendBufferSize = 0;
+                    Console.WriteLine("APPLIED send_buffer=" + writer.SendBufferSize); Console.Out.Flush();
+                    var elapsed = Stopwatch.StartNew();
+                    var task = (Task)typeof(AgentServer).GetMethod("HandleClientAsync", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(server, new object[] { writer, CancellationToken.None });
+                    if (!task.Wait(TimeSpan.FromSeconds(45))) throw new InvalidOperationException("Explicit zero-buffer writer did not complete within its deadline.");
+                    Console.WriteLine("ELAPSED " + elapsed.ElapsedMilliseconds + "ms");
+                    Console.WriteLine("INFO " + string.Join("; ", log.Messages));
+                    Console.WriteLine("WARN " + string.Join("; ", log.Warnings));
+                    Console.WriteLine("ERROR " + string.Join("; ", log.Errors));
+                    if (log.Warnings.Count != 1 || !log.Errors.IsEmpty) throw new InvalidOperationException("No genuine 30-second pending write was observed.");
+                    Console.WriteLine("PASS actual handler interrupts an externally blocked, zero-buffer socket write");
+                }
+            }
+            finally { listener.Stop(); }
+        }
+
+        // Sixteen external, non-reading clients create real Windows TCP backpressure.
+        // Exercise the shipped accept loop, slot semaphore and 30-second timer.
+        // This component check complements installed-service VM fault testing.
+        private static void CheckBackpressure()
+        {
+            var setup = Stopwatch.StartNew();
+            ThreadPool.GetMinThreads(out var workers, out var completions);
+            ThreadPool.GetAvailableThreads(out var availableWorkers, out var availableCompletions);
+            Console.WriteLine("THREADPOOL min=" + workers + "/" + completions + " available=" + availableWorkers + "/" + availableCompletions);
+            var config = new AgentConfig();
+            config.Listener.Address = "0.0.0.0";
+            config.Listener.Port = 6556;
+            config.Listener.CacheRefreshSeconds = 240;
+            config.Collectors.Enabled.Clear();
+            var log = new CaptureLogger { DiagnosticClock = () => setup.ElapsedMilliseconds };
+            AgentServer server = null;
+            log.OnInfo = message =>
+            {
+                if (message.StartsWith("Listening on ", StringComparison.Ordinal))
+                {
+                    // Windows inherits this setting at listen time. Replace the
+                    // fixture's still-empty listener before the shipped accept
+                    // loop starts; no product assembly or method is changed.
+                    var field = typeof(AgentServer).GetField("_listener", BindingFlags.Instance | BindingFlags.NonPublic);
+                    var original = (TcpListener)field.GetValue(server);
+                    var endpoint = (IPEndPoint)original.LocalEndpoint;
+                    original.Stop();
+                    var listener = new TcpListener(endpoint);
+                    listener.Server.SendBufferSize = 0;
+                    listener.Start();
+                    field.SetValue(server, listener);
+                    Console.WriteLine("FIXTURE zero send buffer configured before listen");
+                }
+            };
+            Action<string> report = stage => { Console.WriteLine("FIXTURE_SETUP elapsed_ms=" + setup.ElapsedMilliseconds + " stage=" + stage); Console.Out.Flush(); };
+            server = new AgentServer(config,
+                () => { report("refresh_context"); return new AgentContext(config, "agent.json", DateTimeOffset.UtcNow, "agent.example.test"); },
+                new CollectorRunner(new[] { new LargeCollector(report) }, log), new CheckmkRenderer(), log);
+
+            using (var cancellation = new CancellationTokenSource())
+            {
+                var running = server.RunAsync(cancellation.Token);
+                var stallStop = new ManualResetEvent(false);
+                var stallThread = new Thread(() =>
+                {
+                    var last = setup.ElapsedMilliseconds;
+                    while (!stallStop.WaitOne(50))
+                    {
+                        var now = setup.ElapsedMilliseconds;
+                        if (now - last > 500) log.Diagnostic("STALL", "gap_ms=" + (now - last) + " gc=" + GC.CollectionCount(0) + "/" + GC.CollectionCount(1) + "/" + GC.CollectionCount(2));
+                        last = now;
+                    }
+                }) { IsBackground = true, Name = "FixtureSchedulerProbe" };
+                stallThread.Start();
+                try
+                {
+                    Func<bool> published = () => log.Messages.Any(s => s.StartsWith("Refreshed collector cache", StringComparison.Ordinal));
+                    try
+                    {
+                        // Setup includes cold Framework work and several large renders;
+                        // this is separate from the shipped 30-second I/O deadline.
+                        RequireUntil(published, 60000, "Initial large snapshot missed the 60-second setup gate.");
+                    }
+                    catch (InvalidOperationException)
+                    {
+                        // Keep a missed gate failed, but distinguish late from hung.
+                        while (!published() && log.Errors.IsEmpty && setup.ElapsedMilliseconds < 180000) Thread.Sleep(100);
+                        report("failed_gate_diagnostic published=" + published());
+                        throw;
+                    }
+                    report("published gc0=" + GC.CollectionCount(0) + " gc1=" + GC.CollectionCount(1) + " gc2=" + GC.CollectionCount(2));
+                    var slots = (SemaphoreSlim)typeof(AgentServer).GetField("_clientSlots", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(server);
+                    var payload = (string)typeof(AgentServer).GetField("_cachedOutput", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(server);
+                    using (var process = Process.GetCurrentProcess())
+                    {
+                        process.Refresh();
+                        var handles = process.HandleCount;
+                        var privateBytes = process.PrivateMemorySize64;
+                        for (var cycle = 0; cycle < 2; cycle++)
+                        {
+                            var warningBaseline = log.Warnings.Count;
+                            var servedBaseline = log.Messages.Count(s => s.StartsWith("Served connection", StringComparison.Ordinal));
+                            report("cycle=" + (cycle + 1) + " waiting_for_16");
+                            Console.WriteLine("WAITING_FOR_16 cycle=" + (cycle + 1)); Console.Out.Flush();
+                            RequireUntil(() => slots.CurrentCount == 0, 60000, "Sixteen external clients were not admitted.");
+                            Thread.Sleep(1000);
+                            if (slots.CurrentCount != 0 || log.Warnings.Count != warningBaseline ||
+                                log.Messages.Count(s => s.StartsWith("Served connection", StringComparison.Ordinal)) != servedBaseline)
+                                throw new InvalidOperationException("All sixteen writers must remain pending before testing the extra connection.");
+                            var rejectedBaseline = log.DebugMessages.Count;
+                            report("cycle=" + (cycle + 1) + " slots_full");
+                            Console.WriteLine("SLOTS_FULL cycle=" + (cycle + 1) + " utc=" + DateTime.UtcNow.ToString("o") + " elapsed_ms=" + setup.ElapsedMilliseconds); Console.Out.Flush();
+                            var rejectionWait = Stopwatch.StartNew();
+                            long nextSample = 0;
+                            while (!log.DebugMessages.Skip(rejectedBaseline).Any(s => s.Contains("concurrent client limit")))
+                            {
+                                if (rejectionWait.ElapsedMilliseconds > 10000) throw new InvalidOperationException("No slot-limit rejection was logged.");
+                                if (rejectionWait.ElapsedMilliseconds >= nextSample)
+                                {
+                                    var connections = IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpConnections().Where(t => t.LocalEndPoint.Port == 6556).ToArray();
+                                    Console.WriteLine("FIXTURE_TCP elapsed_ms=" + setup.ElapsedMilliseconds + " cycle=" + (cycle + 1) + " entries=" + string.Join(";", connections.Select(t => t.State + ":" + t.RemoteEndPoint)));
+                                    Console.Out.Flush();
+                                    nextSample = rejectionWait.ElapsedMilliseconds + 200;
+                                }
+                                Thread.Sleep(20);
+                            }
+                            report("cycle=" + (cycle + 1) + " limit_rejected");
+                            if (slots.CurrentCount != 0 || log.Warnings.Count != warningBaseline || log.Messages.Count(m => m.StartsWith("Served connection", StringComparison.Ordinal)) != servedBaseline)
+                                throw new InvalidOperationException("Rejection must occur while all sixteen writers are still pending.");
+                            RequireUntil(() => log.Warnings.Skip(warningBaseline).Count(s => s.StartsWith("Disconnected ", StringComparison.Ordinal) && s.Contains("after 30s without reading the full response.")) == 16,
+                                45000, "All sixteen genuinely pending writes must hit the shipped 30-second deadline.");
+                            RequireUntil(() => slots.CurrentCount == 16, 5000, "Client slots did not recover.");
+                            Console.WriteLine("READY_FOR_NORMAL_READER cycle=" + (cycle + 1) + " bytes=" + System.Text.Encoding.UTF8.GetByteCount(payload)); Console.Out.Flush();
+                            RequireUntil(() => log.Messages.Count(s => s.StartsWith("Served connection", StringComparison.Ordinal)) == servedBaseline + 1,
+                                30000, "External normal reader did not complete after slot recovery.");
+                            if (!log.Errors.IsEmpty) throw new InvalidOperationException("Unexpected server errors: " + string.Join("; ", log.Errors));
+                            GC.Collect(); GC.WaitForPendingFinalizers(); Thread.Sleep(1000);
+                            process.Refresh();
+                            Console.WriteLine("CYCLE " + (cycle + 1) + " warnings=16 rejected=1 recovered_slots=" + slots.CurrentCount + " private_bytes=" + process.PrivateMemorySize64 + " handles=" + process.HandleCount);
+                            if (process.HandleCount > handles + 64 || process.PrivateMemorySize64 > privateBytes + 1280L * 1024 * 1024)
+                                throw new InvalidOperationException("Resources did not settle within the bounded test budget.");
+                        }
+                    }
+                    Console.WriteLine("PASS exact-package sixteen stalled readers, seventeenth rejection, thirty-second deadlines and full recovery, twice");
+                }
+                finally
+                {
+                    Console.WriteLine("FIXTURE_TEARDOWN_BEGIN utc=" + DateTime.UtcNow.ToString("o") + " elapsed_ms=" + setup.ElapsedMilliseconds); Console.Out.Flush();
+                    stallStop.Set(); stallThread.Join(1000); stallStop.Dispose();
+                    Console.WriteLine("FIXTURE_ACCEPT_TASK completed=" + running.IsCompleted + " faulted=" + running.IsFaulted);
+                    if (running.IsFaulted) Console.WriteLine(running.Exception);
+                    Console.WriteLine(string.Join(Environment.NewLine, log.DiagnosticEntries));
+                    Console.WriteLine("SERVER DEBUG " + string.Join("; ", log.DebugMessages));
+                    Console.WriteLine("SERVER INFO " + string.Join("; ", log.Messages));
+                    Console.WriteLine("SERVER WARN " + string.Join("; ", log.Warnings));
+                    Console.WriteLine("SERVER ERROR " + string.Join("; ", log.Errors));
+                    cancellation.Cancel();
+                    if (!running.Wait(TimeSpan.FromSeconds(10))) throw new InvalidOperationException("Accept loop did not stop.");
+                    Console.WriteLine("FIXTURE_LISTENER_STOPPED utc=" + DateTime.UtcNow.ToString("o") + " elapsed_ms=" + setup.ElapsedMilliseconds); Console.Out.Flush();
+                }
+            }
+        }
+
+        private static void RequireUntil(Func<bool> condition, int milliseconds, string message)
+        {
+            var deadline = Stopwatch.StartNew();
+            while (!condition())
+            {
+                if (deadline.ElapsedMilliseconds > milliseconds) throw new InvalidOperationException(message);
+                Thread.Sleep(20);
+            }
+        }
+
+        private sealed class LargeCollector : IAgentCollector
+        {
+            private readonly Action<string> _report;
+            public LargeCollector(Action<string> report) { _report = report; }
+            public string Name => "native_backpressure";
+            public Task<IReadOnlyList<AgentSection>> CollectAsync(AgentContext context, CancellationToken cancellationToken)
+            {
+                _report("large_collector_enter");
+                var payload = new string('x', 16 * 1024 * 1024);
+                _report("large_collector_allocated");
+                return Task.FromResult<IReadOnlyList<AgentSection>>(new[] { new AgentSection("native_backpressure", new[] { payload }) });
+            }
         }
 
         private static void CheckChildJob()
@@ -152,10 +381,19 @@ namespace LibreNMS.WindowsAgent.NativeTests
         {
             public readonly ConcurrentQueue<string> Warnings = new ConcurrentQueue<string>();
             public readonly ConcurrentQueue<string> Errors = new ConcurrentQueue<string>();
-            public void Debug(string message) { }
-            public void Info(string message) { }
-            public void Warn(string message) { Warnings.Enqueue(message); }
-            public void Error(string message, Exception exception = null) { Errors.Enqueue(message); }
+            public readonly ConcurrentQueue<string> DebugMessages = new ConcurrentQueue<string>();
+            public readonly ConcurrentQueue<string> Messages = new ConcurrentQueue<string>();
+            public Action<string> OnInfo;
+            public Func<long> DiagnosticClock;
+            public readonly ConcurrentQueue<string> DiagnosticEntries = new ConcurrentQueue<string>();
+            public void Diagnostic(string kind, string message)
+            {
+                if (DiagnosticClock != null) DiagnosticEntries.Enqueue("FIXTURE_EVENT elapsed_ms=" + DiagnosticClock() + " kind=" + kind + " " + message);
+            }
+            public void Debug(string message) { DebugMessages.Enqueue(message); Diagnostic("DEBUG", message); }
+            public void Info(string message) { Messages.Enqueue(message); Diagnostic("INFO", message); OnInfo?.Invoke(message); }
+            public void Warn(string message) { Warnings.Enqueue(message); Diagnostic("WARN", message); }
+            public void Error(string message, Exception exception = null) { var detail = message + (exception == null ? string.Empty : Environment.NewLine + exception); Errors.Enqueue(detail); Diagnostic("ERROR", detail); }
         }
     }
 }

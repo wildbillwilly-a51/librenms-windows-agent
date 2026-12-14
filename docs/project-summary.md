@@ -32,7 +32,7 @@ tracked in `docs/codex-handoff.md`, not here.
 
 <!-- Major components and how responsibilities are divided. -->
 
-Three .NET projects plus a PHP overlay:
+The Windows projects and PHP overlay are split by responsibility:
 
 - `src/LibreNMS.WindowsAgent.Core` — protocol, config models, Checkmk
   rendering, collector runner, allowlist matching, and the read-only TCP
@@ -40,6 +40,9 @@ Three .NET projects plus a PHP overlay:
 - `src/LibreNMS.WindowsAgent.Service` — Windows service entry point, config
   loading, logging, support bundle, and the Windows-specific collectors under
   `Collectors/`.
+- `src/LibreNMS.WindowsAgent.StartupRecovery` — short-lived, MSI-owned native
+  task action for guarded recovery of a pre-dispatch SCM timeout, independent
+  of the service and its collectors.
 - `tests/LibreNMS.WindowsAgent.Tests` — dependency-free test runner for core
   behavior.
 - `librenms-overlay/` — generic LibreNMS overlay: PHP app-page, polling, and

@@ -93,12 +93,17 @@ Get-Content .\SHA256SUMS
 ```
 
 Extract the overlay and run `php -l` over every PHP file when PHP is available.
-Run `tests/installer/Invoke-ElevatedInstallerAcceptance.ps1` in a clean,
-supported Windows environment and verify previous-version upgrade, fresh
-install, same-version repair, occupied-port refusal, configuration
+Follow [clean Windows and exact-package acceptance](windows-acceptance.md).
+Run `tests/installer/Invoke-ElevatedInstallerAcceptance.ps1` in an explicitly
+identified disposable Windows VM and verify previous-version upgrade, fresh
+install, healthy same-version reapply, retained-configuration uninstall/reinstall
+recovery of missing or altered managed files, stopped-service behavior, occupied-port refusal, configuration
 preservation, service restart, TCP response, uninstall, and cleanup behavior.
 Every acceptance MSI log must finish with exit status zero and contain no
 `Return value 3` marker.
+The lifecycle suite uninstalls in its cleanup; run installed-service faults in
+their separate guarded suite. Record expected failure logs separately from
+successful MSI transaction logs. Never fault a production canary.
 
 ## 5. Public-Safety Review
 

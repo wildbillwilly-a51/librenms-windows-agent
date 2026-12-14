@@ -8,7 +8,7 @@ The Windows agent listens on TCP `6556` and emits Checkmk-style
 those sections and show the `Windows Agent` application.
 
 The current published overlay is `0.6.38` and the current Windows agent is
-`0.6.19`. They are versioned independently. See `CURRENT-STATE.md` for release
+`0.6.20`. They are versioned independently. See `CURRENT-STATE.md` for release
 status.
 
 Overlay `0.6.37` displays every desktop pool the Horizon collector can read,
@@ -22,7 +22,7 @@ metrics live on one pod server at a time instead of on every member (see the
 central Horizon section below). Overlay `0.6.35` lets discovery accept
 gateway-named pod members and backs off a site whose Horizon login is rejected.
 
-Overlay `0.6.36` repairs native LibreNMS 26.11.0 polling and first application registration, preserves 26.5.1, prevents duplicate legacy parsing, and records explicit telemetry validity. Windows agent `0.6.17` is unchanged. See [compatibility, native tests, limits and rollback](docs/librenms-compatibility.md).
+Overlay `0.6.36` repairs native LibreNMS 26.11.0 polling and first application registration, preserves 26.5.1, prevents duplicate legacy parsing, and records explicit telemetry validity. The Windows agent protocol is unchanged. See [compatibility, native tests, limits and rollback](docs/librenms-compatibility.md).
 
 On 26.11.0, enable the device's native UnixAgent polling method. Installation adds the Windows Agent module through the native loader; it does not enable new device connection methods across the inventory. Include `windows-agent` when overriding poll modules at the command line.
 
@@ -35,6 +35,13 @@ has installed successfully. Controlled existing-installation upgrades from
 binary, configuration, service-stability and fresh LibreNMS storage checks.
 This is bounded validation;
 full fleet acceptance remains incomplete. See [agent hardening and rollout limits](docs/agent-hardening.md).
+Reusable [clean Windows and final-package acceptance checks](docs/windows-acceptance.md)
+cover isolated VM lifecycle, native network backpressure and service recovery.
+Agent `0.6.20` connects to SCM before constructing collectors and adds
+[bounded startup-timeout recovery](docs/startup-recovery.md) for a process that
+never connects. Native acceptance covers Server 2019/2022, guarded retries,
+installer rollback and configuration-preserving reapply. Wider role/OS coverage
+remains bounded by the acceptance report.
 
 ## Primary Runbook
 
@@ -295,10 +302,18 @@ itself are always accepted. Without a list the agent answers any client that
 the network lets reach TCP 6556, which exposes host inventory such as
 logged-on user names and service accounts.
 
+The bootstrap verifies that a running service started after the configuration
+write. A same-version reapply restarts an older process so saved policy takes
+effect; `-StartService 0` leaves the service stopped. Reapply maintains a healthy
+installation's configuration. To replace missing or altered program files, keep
+a protected configuration backup, uninstall the agent MSI while retaining its
+configuration, then reinstall with the bootstrap and the saved poller list.
+See the [file-recovery acceptance procedure](docs/windows-acceptance.md).
+
 Direct MSI link:
 
 ```text
-https://raw.githubusercontent.com/wildbillwilly-a51/librenms-windows-agent/main/artifacts/librenms-windows-agent-0.6.19.msi
+https://raw.githubusercontent.com/wildbillwilly-a51/librenms-windows-agent/main/artifacts/librenms-windows-agent-0.6.20.msi
 ```
 
 The default Windows install is normally enough. It installs the
@@ -487,13 +502,13 @@ curl -fsSL https://raw.githubusercontent.com/wildbillwilly-a51/librenms-windows-
 Interactive install after downloading the MSI:
 
 ```powershell
-msiexec /i librenms-windows-agent-0.6.19.msi /L*V "$env:TEMP\librenms-windows-agent-0.6.19-install.log"
+msiexec /i librenms-windows-agent-0.6.20.msi /L*V "$env:TEMP\librenms-windows-agent-0.6.20-install.log"
 ```
 
 Silent install after downloading the MSI:
 
 ```powershell
-msiexec /i librenms-windows-agent-0.6.19.msi /qn /L*V "$env:TEMP\librenms-windows-agent-0.6.19-install.log"
+msiexec /i librenms-windows-agent-0.6.20.msi /qn /L*V "$env:TEMP\librenms-windows-agent-0.6.20-install.log"
 ```
 
 The direct MSI intentionally uses one reliable default path:
@@ -516,7 +531,7 @@ registered MSI before the replacement transaction.
 Silent uninstall:
 
 ```powershell
-msiexec /x librenms-windows-agent-0.6.19.msi /qn /L*V "$env:TEMP\librenms-windows-agent-0.6.19-uninstall.log"
+msiexec /x librenms-windows-agent-0.6.20.msi /qn /L*V "$env:TEMP\librenms-windows-agent-0.6.20-uninstall.log"
 ```
 
 ### Collector Expectations
@@ -598,12 +613,18 @@ Stop-Service LibreNMSWindowsAgent; Set-Service LibreNMSWindowsAgent -StartupType
 ```
 
 Windows Installer does not allow a newer agent to be replaced by an older one
-in place. To return to a specific older version, keep that version's MSI and
-`agent.json` before upgrading, uninstall the current MSI, install the older MSI,
-restore the saved `agent.json`, then start the service and confirm it answers.
-The older one-command installer is not suitable for this step: versions before
-0.6.19 clear `allowedClients` and reopen the firewall rule to any client
-(the unpublished 0.6.18 canary installer already preserves that list).
+in place. Keep the previous MSI, matching config/checksums, saved `agent.json`
+and poller list. After uninstalling the current MSI, use the current hardened
+bootstrap with `-Version <previous-version> -BaseUrl <retained-package-root> -AllowedClients <saved-poller-list>`
+to reinstall the previous package and reapply the restrictions. Verify saved
+configuration, both managed firewall scopes and a fresh response.
+The retained root must include that release's matching checksum manifest;
+the current public manifest lists only the current release payloads.
+For a 0.6.17 rollback, include `127.0.0.1` in that explicit list for the bootstrap's
+local readiness probe; that older binary requires loopback permission explicitly.
+An older raw MSI can rewrite firewall exceptions broadly; its reinstall needs
+explicit configuration/firewall restoration. Older one-command installers also
+clear `allowedClients`. See the [rollback acceptance procedure](docs/windows-acceptance.md).
 
 ### Windows Agent Diagnostics
 
@@ -633,13 +654,13 @@ promotion step is required.
 
 Key paths:
 
-- `src/LibreNMS.WindowsAgent.Core` — protocol, configuration, collector runner,
+- `src/LibreNMS.WindowsAgent.Core` â€” protocol, configuration, collector runner,
   and shared health logic.
-- `src/LibreNMS.WindowsAgent.Service` — Windows service host and collectors.
-- `tests/LibreNMS.WindowsAgent.Tests` — portable console test suite.
-- `tests/librenms-overlay` — parser and app-page fixtures.
-- `installer/` — WiX MSI and Windows configuration actions.
-- `librenms-overlay/` — native generic LibreNMS parser, application, graph,
+- `src/LibreNMS.WindowsAgent.Service` â€” Windows service host and collectors.
+- `tests/LibreNMS.WindowsAgent.Tests` â€” portable console test suite.
+- `tests/librenms-overlay` â€” parser and app-page fixtures.
+- `installer/` â€” WiX MSI and Windows configuration actions.
+- `librenms-overlay/` â€” native generic LibreNMS parser, application, graph,
   installer, rollback, and validation source.
 
 Build and test:

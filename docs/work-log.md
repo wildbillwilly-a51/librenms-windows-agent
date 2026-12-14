@@ -1,4 +1,91 @@
 # Work Log
+## 2026-12-13 — Bounded startup recovery and final-package qualification
+
+- Added a small native SYSTEM task action around the pre-dispatch failure window,
+  current-boot/1053 eligibility, bounded MSI deferral and a three-start cap. Kept
+  normal stop, Manual/Disabled and clean startup-failure behavior.
+- Protected MSI task snapshots across reboot and rejected foreign task identity,
+  ownership or permissions before rollback could replay XML as SYSTEM.
+- Passed exact-package native install/reapply, predecessor upgrade, failed repair
+  and major-upgrade rollback, uninstall/fresh installation, task conflict rejection,
+  complete telemetry recovery and healthy boots on Server 2019/2022. Server 2022
+  also passed real unrelated-MSI deferral and failed fresh-install cleanup.
+- Preserved the unqualified Server 2019 single-attempt boot case; separate native
+  evidence proves bounded recovery after the fixture repaired the path late.
+  Retained earlier failures and the unproven underlying host-pause mechanism.
+- Reconciled current Horizon/overlay commits and preserved immutable overlay
+  0.6.38. Rebuilt with the current source revision; unchanged Core/Service code
+  matched method/handler/reference/resource comparisons for regression reuse.
+- Portable, installer, privacy and PHP parser/application/SQL/telemetry/Horizon
+  checks passed. SQL graph fixtures passed in an offline retained official image.
+  Claude reviewed the final code and supplied findings without a blocker for
+  publication and the two approved canaries. Publication and canaries remain next.
+
+## 2026-12-04 â€” Candidate package acceptance and shutdown proof
+
+- Kept agent 0.6.20 unpublished while qualifying the exact MSI on disposable
+  Server 2019/2022 guests. Runtime/bootstrap bytes remain the post-build reviewed
+  version; test and documentation changes required no MSI rebuild.
+- Passed installation/reapply/rollback and retained-config file restoration,
+  startup faults, configuration activation, independent watchdog recovery,
+  default-cadence soaks, native socket limits and changing LibreNMS storage.
+- Completed five isolated and five qualifying paired boots per OS. Preserved a
+  genuine automatic-start timeout and uncounted shutdown-evidence attempts.
+- Replaced the bare EventLog marker prerequisite with a required native kernel
+  shutdown chain after auditing all 18 prior qualifying boots. Added synthetic
+  rejection cases, bounded exact-drive identity queries and helper hash receipts;
+  the current full verifier passed natively on both guests and two new boots.
+- Claude reviewed the actual revised logic and found no blocking bug or false
+  pass. Final native storage passed on both versions and guests, including the
+  expected-host check. The independent never-connects diagnostic did not retry
+  with either non-crash recovery flag; owned services/processes were removed.
+  Final Claude findings review found no blocking code/evidence bug and agreed
+  with the retained release hold. No production upgrade or public release occurred.
+
+## 2026-12-04 (Bootstrap repair and acceptance in progress)
+
+- Implement the reviewed config-activation repair without changing immutable
+  agent/overlay payloads. Five focused mocked cases and 14 existing installer
+  checks passed. Native Server 2022 reapply admitted newly allowed pollers and
+  retained rejection of an independent denied source without manual restart.
+- Expand native lifecycle checks to retained-config uninstall/reinstall after
+  missing or same-version modified managed files. Server 2022 passed 22 MSI
+  transactions with known-good file restoration and preserved config bytes.
+- Prove helper independence using the public Python controller and actual
+  launching-shell termination. Correct the fault helper's scalar receipts,
+  cleanup method, timing bounds and scheduler completion checks. The revised
+  accelerated WMI fault passed on Server 2022 with sustained frozen data,
+  watchdog Exit(1), automatic recovery, fresh telemetry and clean provider/task
+  cleanup. Later receipt-hash/partial-suspension safeguards need a new run.
+- Preserve a later Server 2019 cold-boot failure: SCM connect timeout left the
+  automatic agent stopped without recovery. Earlier successful boots do not
+  clear this gate. Isolated/load diagnosis and the remaining Server 2019 matrix
+  are pending; no runtime workaround or production change has been made.
+- Continue Claude source/findings review under the owner's explicit allowance
+  for additional consultations. Add public source-policy and repeated cold-boot
+  procedures and bind fault receipts to script revisions. Post-fault default
+  soak, final matrix/findings review, public audit and publication remain open.
+
+## 2026-12-03 (Clean-VM acceptance in progress)
+
+- Verify the immutable final MSI on clean Server 2019/2022 Desktop Experience
+  evaluation guests with recorded Framework, exact runtime hashes and strict
+  non-domain/CD/name/UUID interlocks. Lifecycle, retained-version rollback,
+  restricted ingress, default 960-second soaks and automatic boot startup passed.
+- Exercise actual shipped code against external stalled writers twice per OS;
+  require all sixteen native deadline warnings, seventeenth-client rejection,
+  recovered full responses, runtime loading and child-job cleanup proof.
+- Poll real Windows payloads through native LibreNMS 26.5.1/26.11.0; verify
+  automatic registration, changing measurements/freshness and stable metric/RRD
+  identities. Qualify the legacy unavailable path with working synthetic SNMP
+  plus real Windows TCP; preserve the failed ping-only immediate-unknown check.
+- Record the demonstrated same-version bootstrap reload defect separately from
+  healthy reapply. Damaged-file repair and the revised independent WMI-stall
+  fixture remain unqualified. Claude reviewed the initial plan; additional
+  defect-design and actual findings reviews remain pending at the skill call cap.
+- Keep production rollout held, immutable agent/overlay bytes unchanged, private
+  operational evidence outside this repository, and these changes uncommitted
+  until the remaining implementation/review gates are resolved.
 
 ## 2026-12-12 (Overlay 0.6.38 root-only staging)
 
@@ -551,10 +638,10 @@
   Agent counters only for instances whose Agent service is `Running` and reports
   them as `-1` otherwise.
 - Fix: the `Evaluate` comment implied total-below-target memory raises pressure; it
-  does not, and the probe showed it should not (idle instances at 5–8% of target).
+  does not, and the probe showed it should not (idle instances at 5â€“8% of target).
   Comment corrected; no behaviour change.
 - Tests: new `ShouldRead` test, including that every Agent spec is optional so
-  skipping never counts against `counters_missing` — 92 agent tests pass, exit 0.
+  skipping never counts against `counters_missing` â€” 92 agent tests pass, exit 0.
 - Validation: `dotnet build -c Release` 0 warnings / 0 errors; agent tests 92 / 0;
   parser and app-page suites 13 / 13 each and Horizon central 35 / 35, all exit 0;
   overlay PHP lint 71 / 71; `bash -n ./install.sh` exit 0.
@@ -569,10 +656,10 @@
 ## 2026-10-16 (unreleased: SQL Server server-level performance counters)
 
 - Objective: implement Tier 1 server-level performance counters from
-  `docs/sql-collector-expansion.md`. Scope was server-level only — per-database
+  `docs/sql-collector-expansion.md`. Scope was server-level only â€” per-database
   counters, ERRORLOG/event-log evidence, and DMV work were explicitly out and
   remain unimplemented.
-- Change (agent core): new `SqlServerCounterPolicy` holds everything pure — the
+- Change (agent core): new `SqlServerCounterPolicy` holds everything pure â€” the
   counter spec table (object suffix, counter name, counter instance, rate /
   cumulative / optional flags), object-name construction (`SQLServer:` versus
   `MSSQL$<INSTANCE>:`, `SQLAgent:` versus `SQLAgent$<INSTANCE>:`), deduplicated
@@ -581,7 +668,7 @@
   `SqlServerConfig` gained `IncludeCounters`, `CounterSampleMs`,
   `PageLifeExpectancyWarning`, `MemoryGrantsPendingWarning`,
   `ProcessesBlockedWarning`, and `CompilationPercentWarning`.
-- Change (agent service): new `SqlServerCounterReader` does the PDH I/O —
+- Change (agent service): new `SqlServerCounterReader` does the PDH I/O â€”
   `PerformanceCounterCategory.Exists` once per object (cached across instances),
   `PerformanceCounter` per spec, two passes with a single shared `Task.Delay`
   between them so the sampling window costs the same for one instance or five.
@@ -604,7 +691,7 @@
   add a counter table to the app page SQL section, and add four attention rows
   (blocked sessions, pending memory grants, low page life expectancy, SQL Agent
   job failures). Neither existing SQL RRD family was touched.
-- Tests: 14 new `SqlServerCounterPolicy` unit tests — object-name prefixes for
+- Tests: 14 new `SqlServerCounterPolicy` unit tests â€” object-name prefixes for
   default and named instances across both scopes, spec table shape, object
   deduplication, delta behaviour on first sample / normal step / restart /
   unreadable counter, health evaluation including the all-sentinel case and the
@@ -620,7 +707,7 @@
 - Validation skipped / not done: no PDH read has ever been executed against a
   real SQL Server instance, by this collector or by the probe script. The counter
   names, object prefixes, and `_Total` instance choices are product knowledge,
-  not observation — the naming and threshold logic is unit tested, the I/O is
+  not observation â€” the naming and threshold logic is unit tested, the I/O is
   not. The sampling window's real cost on a SQL host is therefore also
   unmeasured; `includeCounters` defaults to `true` on the reasoning that one
   shared window per refresh inside a 10-second collector budget is cheap, which
@@ -636,9 +723,9 @@
 - Investigation: pulled the live agent payload from a multi-instance SQL Server 2017
   test host and compared it against an SSRP query to that host's SQL Browser. Five
   defects confirmed, written up in `docs/sql-collector-expansion.md` together with the
-  Tier 1–3 survey. A read-only on-box probe script was written to close the remaining
+  Tier 1â€“3 survey. A read-only on-box probe script was written to close the remaining
   verification gap; it has not been run.
-- Change (agent core): new `SqlServerPolicy` holds the pure logic — service-to-component
+- Change (agent core): new `SqlServerPolicy` holds the pure logic â€” service-to-component
   identity, engine/agent/component/Browser classification in the Horizon
   `expected`/`severity`/`reason`/`impact` vocabulary, registry port resolution, and
   next-action selection. `ServiceInventoryRecord` gained `ProcessId`.
@@ -662,7 +749,7 @@
 - Tests: 16 new `SqlServerPolicy` unit tests (identity for default/named/host-wide
   services, non-SQL rejection, engine/agent/component/Browser classification including
   the Manual and engine-down cases, all four port-resolution sources, next-action
-  precedence) plus two config-default assertions — 77 agent tests pass, exit 0. New
+  precedence) plus two config-default assertions â€” 77 agent tests pass, exit 0. New
   `sql-server-multi-instance` overlay fixture covering three instances, a critical
   agent, an informational agent, a warning component, a dynamic-unassigned port, and a
   stopped Browser; it runs in both the parser and app-page suites.
@@ -672,12 +759,12 @@
   via WSL PHP 8.3.6 across 70 files, 70 ok / 0 fail; `bash -n ./install.sh` exit 0.
 - Validation skipped: no MSI build and no deployment, so the new collector has not run
   on a real SQL host. Registry reads, port resolution, and process mapping are covered
-  by unit tests over synthetic inputs only. No version bump and no artifact rebuild —
+  by unit tests over synthetic inputs only. No version bump and no artifact rebuild â€”
   per the one-version-per-batch rule, the bump happens when this is published.
 
 ## 2026-09-10 (pending release: count Horizon `info` pools in the estate rollup)
 
-- Objective: close the pre-existing gap logged under 0.6.30 — the agent never emitted
+- Objective: close the pre-existing gap logged under 0.6.30 â€” the agent never emitted
   the `horizon_pools_informational` estate rollup, and `info` pools (one unavailable
   spare while ready capacity remains) were miscounted as `pools_incomplete`.
 - Change (agent): added a `ClonePoolsInformational` counter on `HorizonApiMetrics`,
@@ -687,8 +774,8 @@
   up to `info` when only informational pools remain, mirroring the central-lib ladder.
   Additive and non-alerting: `OverallHealth` still warns only on `ClonePoolsIncomplete`,
   so `info` pools no longer trigger a false estate warning.
-- Change (overlay): no poller change needed — `windows_agent.inc.php` already reads
-  `pools_informational` and maps per-pool `info` → `horizon_pool_state = 1`. The app
+- Change (overlay): no poller change needed â€” `windows_agent.inc.php` already reads
+  `pools_informational` and maps per-pool `info` â†’ `horizon_pool_state = 1`. The app
   page already renders `info` per pool and correctly excludes it from the "Pool issues"
   count. Updated the stale bug note in `docs/horizon-monitoring.md`.
 - Tests: added a .NET `HorizonPoolHealth` `info` classification test; extended the
@@ -696,7 +783,7 @@
   asserting a single-unavailable-spare pool scores `info`/`one_machine_unavailable` and
   rolls up to `pools_informational=1`, `pools_incomplete=0`.
 - Validation: `dotnet` agent suite 61/61 (Release); overlay parser 11/11, central 35/35,
-  app-page 11/11 on PHP 8.3 (via WSL). No version bump, no build/publish — left to a
+  app-page 11/11 on PHP 8.3 (via WSL). No version bump, no build/publish â€” left to a
   separate release step.
 
 ## 2026-09-09 (overlay 0.6.30: per-pool Horizon availability metrics)
@@ -714,7 +801,7 @@
   `docs/suggested-alerts.md`.
 - Validation: overlay parser, app-page, and central fixtures all pass on PHP 8.3; the
   `dotnet` agent test suite passes via the release build; `bash -n install.sh` clean.
-- Notes: publishing does not deploy — overlay nodes change only when the operator runs
+- Notes: publishing does not deploy â€” overlay nodes change only when the operator runs
   the installer. Pre-existing gap logged separately: the collector never emits
   `horizon_pools_informational`, so `info` pools are miscounted as incomplete in the
   estate rollup, while the new per-pool `state` reports `info` correctly.
@@ -729,7 +816,7 @@
 - Verified the enabling mechanism against the live data before designing: the polling
   parser already preserves the central data keys across a device's own polls when the
   stored snapshot carries source=central (which the collector stamps), so seeding a
-  member once makes its own polls keep the data — no flicker, and no page or parser
+  member once makes its own polls keep the data â€” no flicker, and no page or parser
   change needed. The parser's preserved-key list matches the collector's DATA_KEYS.
 - Change: the collector's publish path now fans the pod-wide snapshot out to every pod
   member device (display device plus each reported member resolved by name + pod DNS
@@ -738,7 +825,7 @@
   publishTargets() resolver (unit-tested) and left the DB write in publish(). Default
   on, with a per-pod publish_to_members=false opt-out (no config-schema change; the
   validator ignores unknown keys). Also surfaced the reporting endpoint on the tab
-  ("Collected … • via …").
+  ("Collected â€¦ â€¢ via â€¦").
 - Validation: 34 central collector tests (added a fan-out target-resolution test;
   refreshed the capability-manifest version pin, which had gone stale at 0.6.27 and was
   missed during the 0.6.28 release), 11 parser fixtures, 11 app-page fixtures, full
@@ -754,7 +841,7 @@
   before changing anything.
 - Root cause: the affected host was a Connection Server with an embedded gateway role,
   not a standalone gateway (`horizon_gateways` was empty). Its member row showed
-  `certificate_valid=0` → `active_certificate_invalid`, health_state critical, firing
+  `certificate_valid=0` â†’ `active_certificate_invalid`, health_state critical, firing
   for weeks. The condition row's reason did say "certificate," but the evidence line
   was a hardcoded "Connection Server health or redundancy is degraded" that pointed the
   operator at redundancy/services (all healthy), so the real cause was effectively
@@ -767,8 +854,8 @@
   certificate next action.
 - Verified the exact post-deploy string by running the real affected member row
   through the updated `memberEvidence()` via reflection:
-  `active certificate invalid · Horizon status=OK · role=connection server with
-  embedded gateway · v…`. Operator confirmed the invalid certificate is legitimate but
+  `active certificate invalid Â· Horizon status=OK Â· role=connection server with
+  embedded gateway Â· vâ€¦`. Operator confirmed the invalid certificate is legitimate but
   non-impairing; the fix only makes the reason legible.
 - Validation: 33 central collector tests (added a member-certificate evidence
   assertion and a gateway evidence assertion), 11 parser fixtures, 11 app-page

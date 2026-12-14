@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$Version = '0.6.19',
+    [string]$Version = '0.6.20',
     [string]$RepoOwner = 'wildbillwilly-a51',
     [string]$RepoName = 'librenms-windows-agent',
     [string]$RepoBranch = 'main',
@@ -105,6 +105,48 @@ function Get-AgentInstallRecords {
             }
         }
     }
+}
+
+function Start-AgentWithSavedConfiguration {
+    param([datetime]$ConfigurationCommittedUtc,[int]$PreviousProcessId=0,[datetime]$PreviousProcessStartedUtc=[DateTime]::MinValue)
+
+    $service = Get-Service -Name $serviceName -ErrorAction Stop
+    if ($service.Status -eq 'Running') {
+        $restart = $true
+        try {
+            $record = Get-CimInstance Win32_Service -Filter "Name='$serviceName'" -ErrorAction Stop
+            if ([int]$record.ProcessId -gt 0) {
+                $startedUtc = (Get-Process -Id ([int]$record.ProcessId) -ErrorAction Stop).StartTime.ToUniversalTime()
+                $knownPrevious = [int]$record.ProcessId -eq $PreviousProcessId -and $PreviousProcessId -gt 0 -and ($PreviousProcessStartedUtc -eq [DateTime]::MinValue -or $startedUtc -eq $PreviousProcessStartedUtc)
+                $restart = $knownPrevious -or $startedUtc -le $ConfigurationCommittedUtc
+            }
+        } catch {
+            # An unreadable/exiting process cannot prove that it loaded this write.
+            $restart = $true
+        }
+        if ($restart) {
+            Restart-Service -Name $serviceName -Force -ErrorAction Stop
+        }
+    } else {
+        Start-Service -Name $serviceName -ErrorAction Stop
+    }
+
+    $deadline = [DateTime]::UtcNow.AddSeconds(30)
+    do {
+        try {
+            $record = Get-CimInstance Win32_Service -Filter "Name='$serviceName'" -ErrorAction Stop
+            if ([string]$record.State -eq 'Running' -and [int]$record.ProcessId -gt 0) {
+                $startedUtc = (Get-Process -Id ([int]$record.ProcessId) -ErrorAction Stop).StartTime.ToUniversalTime()
+                $knownPrevious = [int]$record.ProcessId -eq $PreviousProcessId -and $PreviousProcessId -gt 0 -and ($PreviousProcessStartedUtc -eq [DateTime]::MinValue -or $startedUtc -eq $PreviousProcessStartedUtc)
+                if (-not $knownPrevious -and $startedUtc -gt $ConfigurationCommittedUtc) { return }
+            }
+        } catch {
+            # SCM can replace a process between the service and process queries.
+            # Retry the bounded verification instead of accepting a stale read.
+        }
+        Start-Sleep -Milliseconds 250
+    } while ([DateTime]::UtcNow -lt $deadline)
+    throw 'The agent did not start after the configuration was saved; the running configuration could not be verified.'
 }
 
 function Get-ServiceExecutablePath {
@@ -661,6 +703,12 @@ Get-VerifiedArtifact -BaseUrl $BaseUrl -ArtifactPath $configArtifactPath -Destin
 $installRecords = @(Get-AgentInstallRecords)
 $existingServiceRecord = Get-CimInstance Win32_Service -Filter "Name='$serviceName'" -ErrorAction SilentlyContinue
 $existingServiceWasRunning = $existingServiceRecord -and [string]$existingServiceRecord.State -eq 'Running'
+$previousProcessId = 0
+$previousProcessStartedUtc = [DateTime]::MinValue
+if ($existingServiceRecord -and [int]$existingServiceRecord.ProcessId -gt 0) {
+    $previousProcessId = [int]$existingServiceRecord.ProcessId
+    try { $previousProcessStartedUtc = (Get-Process -Id $previousProcessId -ErrorAction Stop).StartTime.ToUniversalTime() } catch { }
+}
 Assert-InstallationPreflight -Address $ListenAddress -Port $ListenPort -ExistingService $existingServiceRecord -InstallRecords $installRecords
 
 $targetConfig = Join-Path $env:ProgramData 'LibreNMS\Windows Agent\agent.json'
@@ -676,6 +724,7 @@ $msiSucceeded = $false
 $installStarted = Get-Date
 try {
     Set-AgentConfiguration -TemplatePath $templatePath -TargetPath $targetConfig
+    $configurationCommittedUtc = [DateTime]::UtcNow
 
     if ($existingServiceRecord -and $installRecords.Count -eq 0) {
         $legacyExecutable = Get-ServiceExecutablePath -ServiceRecord $existingServiceRecord
@@ -730,10 +779,7 @@ try {
     }
 
     if ($StartService -eq 1) {
-        $service = Get-Service -Name $serviceName -ErrorAction Stop
-        if ($service.Status -ne 'Running') {
-            Start-Service -Name $serviceName
-        }
+        Start-AgentWithSavedConfiguration -ConfigurationCommittedUtc $configurationCommittedUtc -PreviousProcessId $previousProcessId -PreviousProcessStartedUtc $previousProcessStartedUtc
     } else {
         $service = Get-Service -Name $serviceName -ErrorAction Stop
         if ($service.Status -ne 'Stopped') {

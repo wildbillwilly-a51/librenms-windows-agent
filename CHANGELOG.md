@@ -1,5 +1,32 @@
 # Changelog
 
+## Windows agent 0.6.20 - 2026-12-13
+
+- Connect to SCM before loading configuration and constructing collectors;
+  request startup time in OnStart and log startup UTC phases.
+- Report clean startup exceptions as 1064 while retaining Application evidence
+  and the existing non-crash recovery policy.
+- Add guarded disposable Windows acceptance, exact-MSI native/external
+  backpressure, default-cadence soak and real-agent native LibreNMS storage tests.
+- Activate saved configuration during bootstrap reapply, including known old
+  process identity checks and bounded verification across process replacement.
+- Add retained-config uninstall/reinstall file-restoration checks, independent
+  bounded WMI-fault recovery, revision-bound receipts and repeated cold-boot
+  acceptance criteria, including exact-package CLI and clean startup faults.
+- Verify shutdown through a required native kernel event chain; order events by
+  timestamps, retain missing EventLog shutdown markers for diagnosis, and hash
+  all boot-check helpers. Bound identity queries to the exact seed CD.
+- Recover a current-boot pre-dispatch 1053 timeout through a small native
+  SYSTEM task action, with bounded installer deferral and a three-start cap.
+  Respect deliberate stops, Manual/Disabled and clean configuration failures.
+- Require a trusted SYSTEM task identity, owner and protected permissions before
+  snapshot or rollback. Reject conflicting tasks without modifying or elevating
+  them; retain a protected persistent MSI transaction journal.
+- Qualify the final MSI on Server 2019/2022, including real task recovery,
+  failed repair/upgrade rollback, uninstall/fresh installation and public reapply.
+  Preserve the original unrecovered failure and all unqualified fixture runs;
+  the system-wide stall mechanism remains unproven. Overlay 0.6.38 is preserved.
+
 ## Overlay 0.6.38 - 2026-12-12
 
 - Run the integration capability probe as the LibreNMS service account when
@@ -11,7 +38,6 @@
   and full-clone pools, published RDS desktops, and new pool types.
 - Retry failed desktop pool inventory reads against the next Connection
   Server and retain the last successful snapshot when all candidates fail.
-
 ## Overlay 0.6.36 - 2026-11-30
 
 - Support native LibreNMS 26.11.0 Windows Agent polling and first application
@@ -222,7 +248,7 @@ the matching overlay support is shipped in 0.6.31 above.
   says whether a delta exists yet and `agent_jobs_reset` flags the restart.
 - Rate counters are sampled twice, with one short window shared by every instance
   on the host, so the sampling cost does not scale with instance count. The window
-  is clamped to 250–3000 ms and to a quarter of the collector timeout.
+  is clamped to 250â€“3000 ms and to a quarter of the collector timeout.
 - A counter, counter instance, or performance object that is not present is
   reported as `-1`, never as a measured zero, and never raises pressure. A
   read-only probe on one multi-instance SQL Server 2017 host confirmed every counter
@@ -244,7 +270,7 @@ the matching overlay support is shipped in 0.6.31 above.
   `windows-agent-sql-server` and `windows-agent-sql-server-health` are untouched,
   per the add-a-family rule. Device-level `sql_perf_*` fields carry the host
   aggregates, and per-instance metrics are flattened as `sql_perf_<measure>:<key>`
-  — the same contract the Horizon pools use — so an alert rule can target a single
+  â€” the same contract the Horizon pools use â€” so an alert rule can target a single
   instance. The app page SQL section gains a counter table and attention rows for
   blocked sessions, pending memory grants, low page life expectancy, and SQL Agent
   job failures. New visibility is non-alerting by default; suggested rules are
@@ -311,11 +337,11 @@ artifacts are unchanged.
   failing the collection.
 - Both data and metrics are written to each member, so member graphs populate too. Each
   member's own poll preserves the fanned-out data because the collector stamps the
-  central snapshot source, which the parser already keys on — no flicker between polls.
+  central snapshot source, which the parser already keys on â€” no flicker between polls.
 - Fan-out is on by default; a pod can opt out with `publish_to_members: false` in the
   pod configuration.
 - The Horizon tab freshness line now names the Connection Server that answered the API
-  ("Collected … • via …"), so the reporting node is visible on every member.
+  ("Collected â€¦ â€¢ via â€¦"), so the reporting node is visible on every member.
 - No RRD schema, protocol, or application identity change.
 
 ## Overlay 0.6.28 - 2026-09-04
@@ -328,13 +354,13 @@ Windows agent `0.6.16` and its artifacts are unchanged.
   ship a hardcoded evidence sentence. Each condition's evidence is now built from the
   affected object's own fields, so the "Conditions requiring attention" row states the
   actual trigger. An invalid Connection Server certificate reads
-  `active certificate invalid · Horizon status=OK · role=… · v…` instead of the generic
+  `active certificate invalid Â· Horizon status=OK Â· role=â€¦ Â· vâ€¦` instead of the generic
   "Connection Server health or redundancy is degraded"; a degraded gateway carries its
   reported `status=`, type, version, and active-connection count.
 - The Connection Server drawer renders an invalid certificate in red and gives a
   certificate-specific next action (renew or rebind the certificate).
 - Curated reason labels for the member and gateway condition codes (for example
-  `active_certificate_invalid` → "Active certificate is invalid") replace the previous
+  `active_certificate_invalid` â†’ "Active certificate is invalid") replace the previous
   auto-title-cased fallback. No RRD schema, protocol, or application identity change.
 
 ## Overlay 0.6.27 - 2026-08-28

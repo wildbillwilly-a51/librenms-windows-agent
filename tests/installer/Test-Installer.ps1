@@ -79,6 +79,16 @@ try {
     if ($serviceExe.VersionInfo.FileVersion -ne "$ExpectedVersion.0") {
         throw "Extracted service version is $($serviceExe.VersionInfo.FileVersion), expected $ExpectedVersion.0."
     }
+    $recoveryExe = Join-Path $serviceExe.DirectoryName 'LibreNMS.WindowsAgent.StartupRecovery.exe'
+    if (-not (Test-Path -LiteralPath $recoveryExe) -or (Get-Item $recoveryExe).VersionInfo.FileVersion -ne "$ExpectedVersion.0") {
+        throw 'The extracted MSI is missing the versioned startup recovery helper.'
+    }
+    # This extraction check runs as a developer, never as LocalSystem. Even an
+    # elevated administrator must not invoke the task's recovery action directly.
+    if (-not [Security.Principal.WindowsIdentity]::GetCurrent().IsSystem) {
+        & $recoveryExe --recover
+        if ($LASTEXITCODE -ne 10) { throw 'Recovery did not reject a non-System caller.' }
+    }
 
     $validationOutput = & $serviceExe.FullName --validate-config --config $resolvedConfig 2>&1
     if ($LASTEXITCODE -ne 0 -or ($validationOutput -join "`n") -notmatch 'Configuration OK') {

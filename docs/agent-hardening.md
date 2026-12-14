@@ -117,7 +117,16 @@ all pollers that may own the device when initially specifying that list. Verify
 fresh source timestamps, successful collector counts and rejection of an
 unlisted client before expanding rollout. Publication updates no installed host.
 
-MSI blocks an in-place downgrade. To roll back, uninstall the new MSI, install
-the retained older MSI and restore the backed-up configuration. Older public
-bootstraps clear the allowlist; use the matching MSI and explicitly retain
-the firewall/client restrictions. Do not open the listener broadly for recovery.
+MSI blocks an in-place downgrade. To roll back, retain the saved configuration
+and explicit poller list, uninstall the new MSI, and use the current hardened
+bootstrap with `-Version <previous-version> -BaseUrl <retained-package-root> -AllowedClients <saved-poller-list>`
+against the retained matching MSI/config/checksums. Verify the restored config
+and both managed firewall scopes. Older public bootstraps clear the allowlist;
+older MSIs can rewrite existing firewall exceptions broadly. A raw older-MSI
+reinstall therefore requires explicit configuration/firewall restoration before
+acceptance. Do not open the listener broadly for recovery.
+Retain the previous release's checksum manifest as well as its payloads; the
+current public manifest does not retain every older package entry.
+Agent 0.6.17 also requires explicit `127.0.0.1` permission for the bootstrap's
+local readiness probe. Include it alongside the saved pollers when testing that
+rollback; current-agent reinstallation can restore the original configured list.

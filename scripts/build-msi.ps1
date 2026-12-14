@@ -124,6 +124,22 @@ function Assert-MsiInstallBehavior {
     if ($failureActions -ne 'restart,restart,restart' -or $failureReset -ne '1' -or $failureDelay -ne '60') {
         throw "The MSI must configure service restart on failure (found actions '$failureActions', reset days '$failureReset', delay '$failureDelay')."
     }
+    $recoveryFile = Get-MsiTableValue $MsiPath "SELECT ``File`` FROM ``File`` WHERE ``File``='StartupRecoveryExe'"
+    if ($recoveryFile -ne 'StartupRecoveryExe') { throw 'MSI startup recovery helper is missing.' }
+    $startSequence = [int](Get-MsiTableValue $MsiPath "SELECT ``Sequence`` FROM ``InstallExecuteSequence`` WHERE ``Action``='StartServices'")
+    $stopSequence = [int](Get-MsiTableValue $MsiPath "SELECT ``Sequence`` FROM ``InstallExecuteSequence`` WHERE ``Action``='StopServices'")
+    $createSequence = [int](Get-MsiTableValue $MsiPath "SELECT ``Sequence`` FROM ``InstallExecuteSequence`` WHERE ``Action``='InstallStartupRecovery'")
+    $removeSequence = [int](Get-MsiTableValue $MsiPath "SELECT ``Sequence`` FROM ``InstallExecuteSequence`` WHERE ``Action``='RemoveStartupRecovery'")
+    if ($createSequence -le $startSequence -or $removeSequence -ge $stopSequence) { throw 'Unsafe recovery task lifecycle ordering.' }
+    foreach ($suffix in @('Install', 'Remove')) {
+        $rollback = [int](Get-MsiTableValue $MsiPath "SELECT ``Sequence`` FROM ``InstallExecuteSequence`` WHERE ``Action``='RollbackRecovery$suffix'")
+        $forward = if ($suffix -eq 'Install') { $createSequence } else { $removeSequence }
+        if ($rollback -ge $forward -or $rollback -le 0) { throw 'Recovery task rollback must precede its forward action.' }
+    }
+    foreach ($entry in @(@('InstallStartupRecovery',3074),@('RemoveStartupRecovery',3074),@('RollbackRecoveryInstall',3330),@('RollbackRecoveryRemove',3330),@('CommitStartupRecovery',3586))) {
+        $type = Get-MsiTableValue $MsiPath "SELECT ``Type`` FROM ``CustomAction`` WHERE ``Action``='$($entry[0])'"
+        if ([int]$type -ne $entry[1]) { throw 'Recovery actions must be checked embedded executables with deferred System execution and transactional rollback/commit.' }
+    }
 }
 
 function Assert-PublicCompiledPayload {
@@ -156,6 +172,9 @@ try {
     foreach ($name in @('LibreNMS.WindowsAgent.Service.exe', 'LibreNMS.WindowsAgent.Service.exe.config', 'LibreNMS.WindowsAgent.Core.dll')) {
         Copy-Item -LiteralPath (Join-Path $buildOutput $name) -Destination $payloadDir -Force
     }
+    & dotnet build (Join-Path $repoRoot 'src\LibreNMS.WindowsAgent.StartupRecovery\LibreNMS.WindowsAgent.StartupRecovery.csproj') -c $Configuration --no-incremental -p:DebugType=None -p:DebugSymbols=false "-p:PathMap=$repoRoot=/_/"
+    if ($LASTEXITCODE -ne 0) { throw 'Startup recovery helper build failed.' }
+    Copy-Item -LiteralPath (Join-Path $repoRoot "src\LibreNMS.WindowsAgent.StartupRecovery\bin\$Configuration\net462\LibreNMS.WindowsAgent.StartupRecovery.exe") -Destination $payloadDir
 
     # Check the actual compiled payload, not only source/config or compressed MSI
     # bytes. Developer builds can embed a local PDB path even without a .pdb file.
