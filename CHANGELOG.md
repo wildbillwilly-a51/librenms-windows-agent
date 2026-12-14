@@ -248,7 +248,7 @@ the matching overlay support is shipped in 0.6.31 above.
   says whether a delta exists yet and `agent_jobs_reset` flags the restart.
 - Rate counters are sampled twice, with one short window shared by every instance
   on the host, so the sampling cost does not scale with instance count. The window
-  is clamped to 250â€“3000 ms and to a quarter of the collector timeout.
+  is clamped to 250–3000 ms and to a quarter of the collector timeout.
 - A counter, counter instance, or performance object that is not present is
   reported as `-1`, never as a measured zero, and never raises pressure. A
   read-only probe on one multi-instance SQL Server 2017 host confirmed every counter
@@ -270,7 +270,7 @@ the matching overlay support is shipped in 0.6.31 above.
   `windows-agent-sql-server` and `windows-agent-sql-server-health` are untouched,
   per the add-a-family rule. Device-level `sql_perf_*` fields carry the host
   aggregates, and per-instance metrics are flattened as `sql_perf_<measure>:<key>`
-  â€” the same contract the Horizon pools use â€” so an alert rule can target a single
+  — the same contract the Horizon pools use — so an alert rule can target a single
   instance. The app page SQL section gains a counter table and attention rows for
   blocked sessions, pending memory grants, low page life expectancy, and SQL Agent
   job failures. New visibility is non-alerting by default; suggested rules are
@@ -337,11 +337,11 @@ artifacts are unchanged.
   failing the collection.
 - Both data and metrics are written to each member, so member graphs populate too. Each
   member's own poll preserves the fanned-out data because the collector stamps the
-  central snapshot source, which the parser already keys on â€” no flicker between polls.
+  central snapshot source, which the parser already keys on — no flicker between polls.
 - Fan-out is on by default; a pod can opt out with `publish_to_members: false` in the
   pod configuration.
 - The Horizon tab freshness line now names the Connection Server that answered the API
-  ("Collected â€¦ â€¢ via â€¦"), so the reporting node is visible on every member.
+  ("Collected … • via …"), so the reporting node is visible on every member.
 - No RRD schema, protocol, or application identity change.
 
 ## Overlay 0.6.28 - 2026-09-04
@@ -354,13 +354,13 @@ Windows agent `0.6.16` and its artifacts are unchanged.
   ship a hardcoded evidence sentence. Each condition's evidence is now built from the
   affected object's own fields, so the "Conditions requiring attention" row states the
   actual trigger. An invalid Connection Server certificate reads
-  `active certificate invalid Â· Horizon status=OK Â· role=â€¦ Â· vâ€¦` instead of the generic
+  `active certificate invalid · Horizon status=OK · role=… · v…` instead of the generic
   "Connection Server health or redundancy is degraded"; a degraded gateway carries its
   reported `status=`, type, version, and active-connection count.
 - The Connection Server drawer renders an invalid certificate in red and gives a
   certificate-specific next action (renew or rebind the certificate).
 - Curated reason labels for the member and gateway condition codes (for example
-  `active_certificate_invalid` â†’ "Active certificate is invalid") replace the previous
+  `active_certificate_invalid` → "Active certificate is invalid") replace the previous
   auto-title-cased fallback. No RRD schema, protocol, or application identity change.
 
 ## Overlay 0.6.27 - 2026-08-28

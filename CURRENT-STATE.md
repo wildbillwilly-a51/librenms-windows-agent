@@ -91,7 +91,7 @@ original SQL RRD schema is unchanged, and no alert rules are enabled.
 Overlay release `0.6.30` adds per-pool Horizon availability metrics. Each clone pool's
 availability numbers are flattened into `application_metrics` as
 `horizon_pool_<measure>:<key>` (key = pool name sanitized to `[A-Za-z0-9_-]`), so
-LibreNMS alert rules â€” which compare a single metric to a constant â€” can target an
+LibreNMS alert rules — which compare a single metric to a constant — can target an
 individual pool's ready count, ready percent, or collector severity. Seven measures per
 pool (`ready`, `ready_percent`, `machines_total`, `state`, `maintenance`, `spare_total`,
 `unready`); a `horizon_pool_availability_metrics` capability advertises support.
@@ -105,17 +105,17 @@ poll preserves the fanned-out data because the collector stamps the central snap
 source, which the parser keys on; data and metrics are both written so member graphs
 populate too. Fan-out is on by default and can be disabled per pod with
 `publish_to_members: false`. The Horizon tab now also names the Connection Server that
-answered the API ("Collected â€¦ â€¢ via â€¦"). No RRD schema, protocol, or application
+answered the API ("Collected … • via …"). No RRD schema, protocol, or application
 identity change. Overlay release `0.6.28` makes Horizon condition rows state the real reason.
 Connection Server, standalone gateway, and directory conditions no longer ship a
 hardcoded sentence: each now carries evidence built from the affected object's own
 fields, so an invalid Connection Server certificate reads
-`active certificate invalid Â· Horizon status=OK Â· role=â€¦ Â· vâ€¦` instead of the
+`active certificate invalid · Horizon status=OK · role=… · v…` instead of the
 generic "health or redundancy is degraded." The Connection Server drawer renders an
 invalid certificate in red with a certificate-specific next action, and the reason
 labels for the member and gateway condition codes are now curated rather than
 auto-title-cased. No RRD schema, protocol, or application identity change.
-Overlay release `0.6.27` refines pool severity and fixes a display bug. Pool conditions now show the pool's name instead of its internal id. Pool severity is capacity-first: fewer than the minimum ready spares (default two) with faulted or stuck machines present is critical; fewer than the minimum with nothing broken is a warning; more than one machine unavailable is a warning even when spare capacity remains. Overlay release `0.6.26` brings the application page onto one uniform contract and completes the Horizon machine severity model. Every tab now leads with the same summary header â€” state, a plain-language verdict, up to six decision-grade tiles, and an attention list â€” above its detailed evidence. The Horizon machine inventory uses a three-colour severity model: red for genuinely down machines (agent unreachable, errors, already-used), yellow for machines intentionally out of service (maintenance, disabled), and unflagged for healthy machines (available, connected, and reconnectable disconnected sessions). A disconnected session is treated by age: a recent disconnect counts as in-session and is reconnectable, while a session disconnected past its reclaim window is stuck â€” unavailable to other users, reported red, with a message that the user has not reconnected in the elapsed time. The stuck threshold is each pool's own logoff-after-disconnect timer, read automatically from the bulk pool payload, capped by an adjustable global fallback so a Never policy still surfaces and no per-pool configuration is required. The machine filter reads All, In session, Available, and Unavailable. `0.6.25` made the machine inventory list group each row by the collector's placement decision so the list and its counters agree.
+Overlay release `0.6.27` refines pool severity and fixes a display bug. Pool conditions now show the pool's name instead of its internal id. Pool severity is capacity-first: fewer than the minimum ready spares (default two) with faulted or stuck machines present is critical; fewer than the minimum with nothing broken is a warning; more than one machine unavailable is a warning even when spare capacity remains. Overlay release `0.6.26` brings the application page onto one uniform contract and completes the Horizon machine severity model. Every tab now leads with the same summary header — state, a plain-language verdict, up to six decision-grade tiles, and an attention list — above its detailed evidence. The Horizon machine inventory uses a three-colour severity model: red for genuinely down machines (agent unreachable, errors, already-used), yellow for machines intentionally out of service (maintenance, disabled), and unflagged for healthy machines (available, connected, and reconnectable disconnected sessions). A disconnected session is treated by age: a recent disconnect counts as in-session and is reconnectable, while a session disconnected past its reclaim window is stuck — unavailable to other users, reported red, with a message that the user has not reconnected in the elapsed time. The stuck threshold is each pool's own logoff-after-disconnect timer, read automatically from the bulk pool payload, capped by an adjustable global fallback so a Never policy still surfaces and no per-pool configuration is required. The machine filter reads All, In session, Available, and Unavailable. `0.6.25` made the machine inventory list group each row by the collector's placement decision so the list and its counters agree.
 
 `0.6.24` recorded connected versus disconnected per session so only an active
 session counts a machine as in use. `0.6.23` introduced the occupied class and

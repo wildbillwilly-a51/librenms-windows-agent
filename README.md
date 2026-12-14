@@ -654,13 +654,13 @@ promotion step is required.
 
 Key paths:
 
-- `src/LibreNMS.WindowsAgent.Core` â€” protocol, configuration, collector runner,
+- `src/LibreNMS.WindowsAgent.Core` — protocol, configuration, collector runner,
   and shared health logic.
-- `src/LibreNMS.WindowsAgent.Service` â€” Windows service host and collectors.
-- `tests/LibreNMS.WindowsAgent.Tests` â€” portable console test suite.
-- `tests/librenms-overlay` â€” parser and app-page fixtures.
-- `installer/` â€” WiX MSI and Windows configuration actions.
-- `librenms-overlay/` â€” native generic LibreNMS parser, application, graph,
+- `src/LibreNMS.WindowsAgent.Service` — Windows service host and collectors.
+- `tests/LibreNMS.WindowsAgent.Tests` — portable console test suite.
+- `tests/librenms-overlay` — parser and app-page fixtures.
+- `installer/` — WiX MSI and Windows configuration actions.
+- `librenms-overlay/` — native generic LibreNMS parser, application, graph,
   installer, rollback, and validation source.
 
 Build and test:

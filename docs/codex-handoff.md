@@ -7,14 +7,19 @@ then upgrade and verify only the two owner-approved secondary canaries.
 
 ## Current State
 
-The prepared 0.6.20 MSI is in the canonical artifacts directory:
+Agent 0.6.20 is published in release commit
+`3e3083bee0c41bda6b668c0a580d67fe2d1fbf53`. The canonical MSI is:
 `8300d78fc1a1f2f9d77eae95b1f58f387e3ae08c331a2e7b1af8468c983628ed`.
 Its helper is
 `52229fd82bd4ad47ddb9d253b73e12929ab6aba2314fd79def5de54686c5aec2`.
 Native qualification passed. Claude found no blocker to publication or the two
-authorized canaries; publication and deployment remain pending.
-Read-only preflight confirmed two fresh installations on the qualified Windows
-versions; no production installation has started.
+authorized canaries. Both received fresh installations with MSI/bootstrap exit0,
+exact binaries, SYSTEM task security and restricted access/firewall scope.
+Their processes, configuration and host boot times stayed stable while complete
+23-collector payloads and real uptime measurements advanced. One canary gained
+its application through normal polling, then advanced stored measurements across
+two polls with one application and all 227 metric identities preserved. The other
+needs owner approval for a new monitoring inventory record. No inventory write has been performed.
 The upstream Horizon changes and immutable overlay 0.6.38 are preserved.
 
 The helper provides current-boot 1053 eligibility, bounded installer deferral,
@@ -52,7 +57,6 @@ Private operational evidence stays outside this public checkout.
 
 ## Next Action
 
-Finish canary prerequisites, public-safety checks, scoped commit and public
-push. Shut down the task's retained lab normally. After those gates, use the
-existing approved operator route for the two canaries, preserve configuration,
-firewall scope and monitoring identities, and verify advancing normal telemetry.
+Await the owner's inventory-write decision for the unregistered canary before
+adding it through the native device API/CLI. Both owned lab guests and observers
+are stopped. Broader rollout remains outside the approved two-canary scope.
